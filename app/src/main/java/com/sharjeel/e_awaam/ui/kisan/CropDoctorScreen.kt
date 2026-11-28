@@ -23,18 +23,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PestControl
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.ui.theme.EmeraldLight
-import com.sharjeel.e_awaam.ui.theme.GreenPrimary
 import com.sharjeel.e_awaam.util.TtsHelper
 
 private val HeaderGreen = Color(0xFF1E5E24)
@@ -69,6 +68,7 @@ private val DarkText = Color(0xFF111812)
 @Composable
 fun CropDoctorScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     ttsHelper: TtsHelper? = null
 ) {
@@ -236,6 +236,17 @@ fun CropDoctorScreen(
                             Text("مجوزہ علاج (Recommended Remedy):", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = HeaderGreen)
                             Text("• ٹیبوکونازول (Tebuconazole) فنجی سائیڈ 200 ملی لیٹر فی ایکڑ اسپرے کریں۔", fontSize = 13.sp, color = DarkText)
                             Text("• کھیت میں نمی کی مقدار کو کنٹرول کریں۔", fontSize = 13.sp, color = DarkText)
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            OutlinedButton(
+                                onClick = { onNavigateTo("evidence_engine") },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(imageVector = Icons.Default.Shield, contentDescription = null, tint = HeaderGreen)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("نقصان کا ثبوت ریکارڈ کریں (Capture Evidence)")
+                            }
                         }
                     }
                 }
