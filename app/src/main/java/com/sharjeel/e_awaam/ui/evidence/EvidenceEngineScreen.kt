@@ -167,6 +167,7 @@ private fun evidenceStringsFor(lang: LanguageTag): EvidenceStrings = when (lang)
 @Composable
 fun EvidenceEngineScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     ttsHelper: TtsHelper? = null,
     autoSpeakOnEnter: Boolean = false
