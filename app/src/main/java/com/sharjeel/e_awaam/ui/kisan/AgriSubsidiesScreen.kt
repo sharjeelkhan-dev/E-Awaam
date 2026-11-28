@@ -15,12 +15,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Agriculture
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import com.sharjeel.e_awaam.util.TtsHelper
 @Composable
 fun AgriSubsidiesScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     ttsHelper: TtsHelper? = null
 ) {
@@ -68,7 +71,7 @@ fun AgriSubsidiesScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
-                    Text("ڈراکیر اک یگیئادا • Payment Record & Subsidies", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("زرعی سبسڈی واؤچر • Subsidies & Payment Kit", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text("کسان سبسڈی واؤچر (${selectedLanguage.nativeName})", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
                 }
             }
@@ -187,6 +190,17 @@ fun AgriSubsidiesScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text("نوٹ: یہ صارف کا بیان کردہ غیر تصدیق شدہ دعویٰ ہے۔ رپورٹ میں یہی لکھا جائے گا۔", fontSize = 11.sp, color = Color.Gray)
                         }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedButton(
+                        onClick = { onNavigateTo("evidence_engine") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Shield, contentDescription = null, tint = GreenPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("کٹوتی کا ثبوت بنائیں (Capture Evidence)")
                     }
                 }
             }
