@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
@@ -31,18 +30,15 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,137 +47,91 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.util.TtsHelper
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
 
-private val HeaderGreen = Color(0xFF1E5E24)
-private val ScreenBg = Color(0xFFF6F8F6)
-private val BannerSageBg = Color(0xFFE7F0E6)
-private val BannerSageBorder = Color(0xFFD6E4D5)
-private val CardBg = Color(0xFFFFFFFF)
-private val CardBorder = Color(0xFFDCE7DC)
-private val ActiveAudioBg = Color(0xFFEBF4FD)
-private val BadgeBlue = Color(0xFF1361BA)
-private val NoticeYellowBg = Color(0xFFFEF9E7)
-private val NoticeYellowBorder = Color(0xFFF5E2A1)
-private val NoticeYellowText = Color(0xFF744210)
-private val DarkText = Color(0xFF111812)
-private val MutedText = Color(0xFF475549)
-private val SwitchOffTrack = Color(0xFFABB7BE)
+private val ConsentHeaderGreen = Color(0xFF1E5E24)
+private val ConsentScreenBg = Color(0xFFF6F8F6)
+private val ConsentBannerBg = Color(0xFFDDE7DC)
+private val ConsentCardBg = Color(0xFFFFFFFF)
+private val ConsentCardBorder = Color(0xFFE1E8E2)
+private val ConsentSoftBlue = Color(0xFFE8F1FC)
+private val ConsentBlue = Color(0xFF1361BA)
+private val ConsentAmberBg = Color(0xFFFCF3E3)
+private val ConsentAmberBorder = Color(0xFFF3DFBA)
+private val ConsentAmberText = Color(0xFF8C5A14)
+private val ConsentDarkText = Color(0xFF111812)
+private val ConsentMutedText = Color(0xFF5D665E)
 
-private const val CONSENT_TITLE = "آپ کی اجازت"
-private const val CONSENT_SUBTITLE = "Consent and privacy"
-private const val PRIMARY_BUTTON_TEXT = "ٹھیک ہے"
-private const val BANNER_TEXT = "آپ کی معلومات آپ کے فون میں محفوظ رہتی ہیں۔ ہر سہولت آپ کی مرضی سے چلتی ہے۔"
-private const val NOTICE_TEXT = "جب چاہیں ترتیبات میں جا کر یہ فیصلے بدل سکتے ہیں۔"
-
-private const val ID_BANNER = "CP_BANNER"
-private const val ID_CLOUD_AI = "CP_CLOUD_AI"
-private const val ID_OFFLINE_VOICE = "CP_OFFLINE_VOICE"
-private const val ID_ANALYTICS = "CP_ANALYTICS"
-private const val ID_NOTICE = "CP_NOTICE"
-
-data class ConsentPreferences(
-    val cloudAiEnabled: Boolean = false,
-    val offlineVoiceOnly: Boolean = true,
-    val analyticsEnabled: Boolean = false
-)
+private const val BANNER_MAIN_TEXT = "آپ کی معلومات آپ کے فون میں محفوظ رہتی ہیں۔ ہر سہولت آپ کی مرضی سے چلتی ہے۔"
+private const val BANNER_TAP_HINT = "سننے کے لیے یہاں دبائیں"
+private const val FOOTER_NOTE_TEXT = "جب چاہیں ترتیبات میں جا کر یہ فیصلے بدل سکتے ہیں۔"
 
 @Composable
 fun ConsentPrivacyScreen(
-    onNext: (ConsentPreferences) -> Unit,
+    onNext: () -> Unit,
     selectedLanguage: LanguageTag = LanguageTag.URDU,
-    ttsHelper: TtsHelper? = null,
-    initialPreferences: ConsentPreferences = ConsentPreferences()
+    ttsHelper: TtsHelper? = null
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
     val scrollState = rememberScrollState()
 
-    var cloudAiEnabled by rememberSaveable { mutableStateOf(initialPreferences.cloudAiEnabled) }
-    var offlineVoiceOnly by rememberSaveable { mutableStateOf(initialPreferences.offlineVoiceOnly) }
-    var analyticsEnabled by rememberSaveable { mutableStateOf(initialPreferences.analyticsEnabled) }
-    var activeAudioId by remember { mutableStateOf<String?>(null) }
-
     val activeTts = ttsHelper ?: remember(context, isPreview) {
         if (isPreview) null else TtsHelper(context)
     }
 
-    fun stopSpeech() {
-        activeAudioId = null
-        if (!isPreview) {
-            activeTts?.stop()
-        }
-    }
-
-    fun toggleSpeak(text: String, id: String) {
-        if (activeAudioId == id) {
-            stopSpeech()
-            return
-        }
-        activeAudioId = id
-        if (!isPreview) {
-            activeTts?.stop()
-            activeTts?.speak(text, selectedLanguage, id)
-        }
-    }
-
-    LaunchedEffect(activeAudioId, isPreview) {
-        val currentId = activeAudioId ?: return@LaunchedEffect
-        if (isPreview) return@LaunchedEffect
-        val estimatedMs = 3400L
-        delay(estimatedMs.milliseconds)
-        if (activeAudioId == currentId) {
-            activeAudioId = null
-        }
-    }
-
     DisposableEffect(activeTts, isPreview) {
         onDispose {
-            if (!isPreview) {
-                activeTts?.stop()
-                if (ttsHelper == null) {
-                    activeTts?.shutdown()
-                }
+            if (!isPreview && ttsHelper == null) {
+                activeTts?.shutdown()
             }
         }
     }
 
+    fun speak(text: String, id: String) {
+        if (isPreview || text.isBlank()) return
+        activeTts?.stop()
+        activeTts?.speak(text, selectedLanguage, id)
+    }
+
+    var offlineVoiceOnly by remember { mutableStateOf(true) }
+    var onlineHelp by remember { mutableStateOf(false) }
+    var usageStats by remember { mutableStateOf(false) }
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Scaffold(
-            containerColor = ScreenBg,
+            containerColor = ConsentScreenBg,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(HeaderGreen)
+                        .background(ConsentHeaderGreen)
                         .statusBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.Start
                 ) {
                     Text(
-                        text = CONSENT_TITLE,
+                        text = "آپ کی اجازت",
                         color = Color.White,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Start
+                        textAlign = TextAlign.Start,
+                        style = TextStyle(textDirection = TextDirection.Rtl)
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Text(
-                            text = CONSENT_SUBTITLE,
+                            text = "Consent and privacy",
                             color = Color.White.copy(alpha = 0.88f),
                             fontSize = 12.sp
                         )
@@ -189,40 +139,30 @@ fun ConsentPrivacyScreen(
                 }
             },
             bottomBar = {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = ScreenBg,
-                    shadowElevation = 0.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ConsentScreenBg)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    Box(
+                    Button(
+                        onClick = {
+                            if (!isPreview) activeTts?.stop()
+                            onNext()
+                        },
                         modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ConsentHeaderGreen),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                stopSpeech()
-                                onNext(
-                                    ConsentPreferences(
-                                        cloudAiEnabled = cloudAiEnabled,
-                                        offlineVoiceOnly = offlineVoiceOnly,
-                                        analyticsEnabled = analyticsEnabled
-                                    )
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = HeaderGreen),
-                            shape = RoundedCornerShape(16.dp)
-                        ) {
-                            Text(
-                                text = PRIMARY_BUTTON_TEXT,
-                                fontSize = 18.sp,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Text(
+                            text = "ٹھیک ہے",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
                 }
             }
@@ -232,162 +172,128 @@ fun ConsentPrivacyScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val isBannerSpeaking = activeAudioId == ID_BANNER
+                // Top Info Banner Card
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .semantics { role = Role.Button }
-                        .clickable { toggleSpeak(BANNER_TEXT, ID_BANNER) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isBannerSpeaking) Color(0xFFD9EAD8) else BannerSageBg
-                    ),
-                    border = BorderStroke(
-                        width = if (isBannerSpeaking) 1.5.dp else 1.dp,
-                        color = if (isBannerSpeaking) HeaderGreen else BannerSageBorder
-                    ),
+                        .clickable { speak("$BANNER_MAIN_TEXT $BANNER_TAP_HINT", "CP_BANNER") },
+                    colors = CardDefaults.cardColors(containerColor = ConsentBannerBg),
                     shape = RoundedCornerShape(18.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 15.dp),
-                        horizontalArrangement = Arrangement.Start,
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(HeaderGreen),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.Start
                         ) {
-                            Icon(
-                                imageVector = if (isBannerSpeaking) Icons.Default.Stop else Icons.Default.VolumeUp,
-                                contentDescription = if (isBannerSpeaking) "Stop audio" else "Play audio",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            Text(
+                                text = BANNER_MAIN_TEXT,
+                                fontSize = 15.sp,
+                                lineHeight = 23.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ConsentDarkText,
+                                textAlign = TextAlign.Start,
+                                style = TextStyle(textDirection = TextDirection.Rtl)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = BANNER_TAP_HINT,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = ConsentHeaderGreen,
+                                textAlign = TextAlign.Start,
+                                style = TextStyle(textDirection = TextDirection.Rtl)
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = BANNER_TEXT,
-                                fontSize = 15.sp,
-                                lineHeight = 23.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DarkText,
-                                textAlign = TextAlign.Start
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = if (isBannerSpeaking) "آواز چل رہی ہے — روکنے کے لیے دبائیں" else "سننے کے لیے یہاں دبائیں",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = HeaderGreen,
-                                textAlign = TextAlign.Start
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(ConsentHeaderGreen),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.VolumeUp,
+                                contentDescription = "Listen Privacy Info",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
                 }
 
+                // 1. Offline Voice Recognition Toggle
                 ConsentOptionCard(
                     title = "آواز صرف آف لائن پہچانیں",
                     subtitle = "بغیر انٹرنیٹ فون میں ہی آواز سمجھنے کی کوشش",
-                    speechText = "آواز صرف آف لائن پہچانیں۔ اس سے آپ کی آواز بغیر انٹرنیٹ فون میں ہی سنبھالی جاتی ہے۔",
+                    speechText = "آواز صرف آف لائن پہچانیں۔ بغیر انٹرنیٹ فون میں ہی آواز سمجھنے کی کوشش۔",
                     checked = offlineVoiceOnly,
-                    isSpeaking = activeAudioId == ID_OFFLINE_VOICE,
-                    onSpeakClick = {
-                        toggleSpeak(
-                            "آواز صرف آف لائن پہچانیں۔ اس سے آپ کی آواز بغیر انٹرنیٹ فون میں ہی سنبھالی جاتی ہے۔",
-                            ID_OFFLINE_VOICE
-                        )
-                    },
-                    onCheckedChange = { checked ->
-                        offlineVoiceOnly = checked
-                        if (checked) {
-                            cloudAiEnabled = false
-                        }
-                    }
+                    onCheckedChange = { offlineVoiceOnly = it },
+                    onSpeakClick = { speak(it, "CP_OFFLINE_VOICE") }
                 )
 
+                // 2. Online Help Toggle
                 ConsentOptionCard(
-                    title = "اے آئی سوال جواب (انٹرنیٹ سے)",
+                    title = "آن لائن مدد (انٹرنیٹ سے)",
                     subtitle = "مشکل سوالات کے جواب کے لیے انٹرنیٹ مدد",
-                    speechText = "اے آئی سوال جواب انٹرنیٹ سے۔ مشکل سوال پر انٹرنیٹ کے ذریعے اضافی جواب مل سکتا ہے۔",
-                    checked = cloudAiEnabled,
-                    isSpeaking = activeAudioId == ID_CLOUD_AI,
-                    onSpeakClick = {
-                        toggleSpeak(
-                            "اے آئی سوال جواب انٹرنیٹ سے۔ مشکل سوال پر انٹرنیٹ کے ذریعے اضافی جواب مل سکتا ہے۔",
-                            ID_CLOUD_AI
-                        )
-                    },
-                    onCheckedChange = { checked ->
-                        cloudAiEnabled = checked
-                        if (checked) {
-                            offlineVoiceOnly = false
-                        }
-                    }
+                    speechText = "آن لائن مدد انٹرنیٹ سے۔ مشکل سوالات کے جواب کے لیے انٹرنیٹ مدد۔",
+                    checked = onlineHelp,
+                    onCheckedChange = { onlineHelp = it },
+                    onSpeakClick = { speak(it, "CP_ONLINE_HELP") }
                 )
 
+                // 3. Usage Stats Toggle
                 ConsentOptionCard(
                     title = "استعمال کے اعداد و شمار",
                     subtitle = "ایپ کو بہتر بنانے کے لیے غیر ذاتی معلومات",
-                    speechText = "استعمال کے اعداد و شمار۔ صرف ایپ کی خرابی اور کارکردگی بہتر بنانے کے لیے۔",
-                    checked = analyticsEnabled,
-                    isSpeaking = activeAudioId == ID_ANALYTICS,
-                    onSpeakClick = {
-                        toggleSpeak(
-                            "استعمال کے اعداد و شمار۔ صرف ایپ کی خرابی اور کارکردگی بہتر بنانے کے لیے۔",
-                            ID_ANALYTICS
-                        )
-                    },
-                    onCheckedChange = { analyticsEnabled = it }
+                    speechText = "استعمال کے اعداد و شمار۔ ایپ کو بہتر بنانے کے لیے غیر ذاتی معلومات۔",
+                    checked = usageStats,
+                    onCheckedChange = { usageStats = it },
+                    onSpeakClick = { speak(it, "CP_USAGE_STATS") }
                 )
 
-                val isNoticeSpeaking = activeAudioId == ID_NOTICE
+                // Footer Notice Card
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .semantics { role = Role.Button }
-                        .clickable { toggleSpeak(NOTICE_TEXT, ID_NOTICE) },
-                    colors = CardDefaults.cardColors(containerColor = NoticeYellowBg),
-                    border = BorderStroke(
-                        width = if (isNoticeSpeaking) 1.5.dp else 1.dp,
-                        color = if (isNoticeSpeaking) NoticeYellowText else NoticeYellowBorder
-                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = ConsentAmberBg),
+                    border = BorderStroke(1.dp, ConsentAmberBorder),
                     shape = RoundedCornerShape(16.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Start,
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(
+                            text = FOOTER_NOTE_TEXT,
+                            modifier = Modifier.weight(1f),
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = ConsentAmberText,
+                            textAlign = TextAlign.Start,
+                            style = TextStyle(textDirection = TextDirection.Rtl)
+                        )
                         Icon(
                             imageVector = Icons.Outlined.Info,
                             contentDescription = null,
-                            tint = NoticeYellowText,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = NOTICE_TEXT,
-                            modifier = Modifier.weight(1f),
-                            fontSize = 14.sp,
-                            color = NoticeYellowText,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Start
+                            tint = ConsentAmberText,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -402,19 +308,13 @@ private fun ConsentOptionCard(
     subtitle: String,
     speechText: String,
     checked: Boolean,
-    isSpeaking: Boolean,
-    onSpeakClick: () -> Unit,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    onSpeakClick: (String) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSpeaking) ActiveAudioBg else CardBg
-        ),
-        border = BorderStroke(
-            width = if (isSpeaking) 1.5.dp else 1.dp,
-            color = if (isSpeaking) BadgeBlue else CardBorder
-        ),
+        colors = CardDefaults.cardColors(containerColor = ConsentCardBg),
+        border = BorderStroke(1.dp, ConsentCardBorder),
         shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -422,67 +322,67 @@ private fun ConsentOptionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.Start,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(if (isSpeaking) BadgeBlue else Color(0xFFEAF2FC))
-                    .semantics { role = Role.Button }
-                    .clickable(onClick = onSpeakClick),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isSpeaking) Icons.Default.Stop else Icons.Default.VolumeUp,
-                    contentDescription = "Listen to option",
-                    tint = if (isSpeaking) Color.White else BadgeBlue,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onCheckedChange(!checked) }
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkText,
-                    textAlign = TextAlign.Start
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = if (isSpeaking) "آواز چل رہی ہے — روکنے کے لیے دبائیں" else subtitle,
-                    fontSize = 13.sp,
-                    color = if (isSpeaking) BadgeBlue else MutedText,
-                    fontWeight = if (isSpeaking) FontWeight.SemiBold else FontWeight.Normal,
-                    textAlign = TextAlign.Start
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            // Keep switch layout direction LTR so off thumb sits left and on thumb sits right cleanly
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = HeaderGreen,
-                        checkedBorderColor = HeaderGreen,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = SwitchOffTrack,
-                        uncheckedBorderColor = SwitchOffTrack
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 16.sp,
+                        lineHeight = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ConsentDarkText,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = TextStyle(textDirection = TextDirection.Rtl)
                     )
+
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(ConsentSoftBlue)
+                            .clickable { onSpeakClick(speechText) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.VolumeUp,
+                            contentDescription = "Listen $title",
+                            tint = ConsentBlue,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp,
+                    color = ConsentMutedText,
+                    textAlign = TextAlign.Start,
+                    style = TextStyle(textDirection = TextDirection.Rtl)
                 )
             }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ConsentHeaderGreen,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFB0B8B1),
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
         }
     }
 }
