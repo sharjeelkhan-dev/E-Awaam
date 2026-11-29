@@ -44,6 +44,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Badge
@@ -97,6 +98,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -113,12 +115,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -774,7 +778,7 @@ fun HomeScreen(
             }
         }
 
-        if (result.autoNavigate && result.targetRoute != null) {
+        if (result.targetRoute != null && result.targetRoute.isNotBlank()) {
             navigateImmediately(result.targetRoute)
         }
     }
@@ -1187,39 +1191,42 @@ private fun HomeScreenContent(
                     shape = RoundedCornerShape(18.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Text(
-                            text = bannerTextFor(selectedLanguage),
-                            modifier = Modifier.weight(1f),
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            color = DarkText,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.End,
-                            style = TextStyle(textDirection = TextDirection.Rtl)
-                        )
-                        Box(
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        Row(
                             modifier = Modifier
-                                .size(48.dp)
-                                .background(HeaderGreen, CircleShape),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Play Instructions",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                            Text(
+                                text = bannerTextFor(selectedLanguage),
+                                modifier = Modifier.weight(1f),
+                                fontSize = 15.sp,
+                                lineHeight = 22.sp,
+                                color = DarkText,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Start,
+                                style = TextStyle(textDirection = TextDirection.Rtl)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(HeaderGreen)
+                                    .clickable(onClick = onBannerClick),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.VolumeUp,
+                                    contentDescription = "Play Instructions",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                         }
                     }
                 }
-
                 FeatureSectionBlock(
                     section = HomeSection.CITIZEN,
                     englishTag = "CITIZEN",
@@ -1231,7 +1238,6 @@ private fun HomeScreenContent(
                     onAudioClick = { onSectionAudioClick(HomeSection.CITIZEN) },
                     onFeatureClick = onFeatureClick
                 )
-
                 FeatureSectionBlock(
                     section = HomeSection.KISAN,
                     englishTag = "KISAN",
@@ -1243,7 +1249,6 @@ private fun HomeScreenContent(
                     onAudioClick = { onSectionAudioClick(HomeSection.KISAN) },
                     onFeatureClick = onFeatureClick
                 )
-
                 FeatureSectionBlock(
                     section = HomeSection.VAULT_SAFETY,
                     englishTag = "VAULT & SAFETY",
@@ -1255,7 +1260,6 @@ private fun HomeScreenContent(
                     onAudioClick = { onSectionAudioClick(HomeSection.VAULT_SAFETY) },
                     onFeatureClick = onFeatureClick
                 )
-
                 FeatureSectionBlock(
                     section = HomeSection.TOOLS_HELP,
                     englishTag = "TOOLS & HELP",
@@ -1267,7 +1271,6 @@ private fun HomeScreenContent(
                     onAudioClick = { onSectionAudioClick(HomeSection.TOOLS_HELP) },
                     onFeatureClick = onFeatureClick
                 )
-
                 Spacer(modifier = Modifier.height(6.dp))
             }
         }
@@ -1341,7 +1344,6 @@ private fun FeatureSectionBlock(
                 style = TextStyle(textDirection = TextDirection.Rtl)
             )
         }
-
         items.chunked(2).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1424,9 +1426,7 @@ private fun VoiceListeningBottomOverlay(
                         .clip(CircleShape)
                         .background(Color(0xFFD0D7D1))
                 )
-
                 Spacer(modifier = Modifier.height(10.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1442,7 +1442,6 @@ private fun VoiceListeningBottomOverlay(
                             tint = DarkText
                         )
                     }
-
                     Text(
                         text = selectedLanguage.nativeName,
                         fontSize = 13.sp,
@@ -1453,9 +1452,7 @@ private fun VoiceListeningBottomOverlay(
                         style = TextStyle(textDirection = TextDirection.Rtl)
                     )
                 }
-
                 Spacer(modifier = Modifier.height(8.dp))
-
                 Box(
                     modifier = Modifier
                         .size(82.dp)
