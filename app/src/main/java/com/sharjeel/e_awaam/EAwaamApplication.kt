@@ -1,6 +1,7 @@
 package com.sharjeel.e_awaam
 
 import android.app.Application
+import com.sharjeel.e_awaam.domain.engine.VoiceAiEngine
 import com.sharjeel.e_awaam.domain.model.CitizenProfile
 import com.sharjeel.e_awaam.domain.repository.CitizenRepository
 import com.sharjeel.e_awaam.domain.repository.KisanRepository
@@ -29,6 +30,9 @@ class EAwaamApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Pre-warm offline LiteRT Whisper AI model in background
+        VoiceAiEngine.warmUpAsync(this)
 
         // Seed initial offline demo data
         CoroutineScope(Dispatchers.IO).launch {
