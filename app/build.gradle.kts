@@ -8,14 +8,12 @@ plugins {
 
 android {
     namespace = "com.sharjeel.e_awaam"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sharjeel.e_awaam"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
@@ -27,20 +25,38 @@ android {
         }
     }
 
+    androidResources {
+        noCompress += listOf("tflite", "bin")
+    }
+
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     buildFeatures {
         compose = true
+    }
+}
+
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    compilerOptions {
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
 }
 
@@ -58,17 +74,23 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.compose.material.icons.extended)
 
+    // ML Kit (Text Recognition & Barcode Scanning)
+    implementation(libs.play.services.mlkit.text.recognition)
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // LiteRT (Google AI Edge - supports STABLEHLO_COMPOSITE for Whisper & MobileNetV2 TFLite)
+    implementation("com.google.ai.edge.litert:litert:2.3.2")
+
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
     // WorkManager
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
-    //Biometric Authentication
+    // Biometric Authentication
     implementation("androidx.biometric:biometric:1.1.0")
 
     // CameraX
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     val cameraxVersion = "1.4.1"
     implementation("androidx.camera:camera-core:$cameraxVersion")
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
@@ -93,6 +115,7 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
