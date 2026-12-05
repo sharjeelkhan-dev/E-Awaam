@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,7 +153,7 @@ fun LanguageSelectionScreen(
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Instruction Banner Card
+                // Instruction Banner Card (Audio icon at end / left in RTL)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -175,9 +174,19 @@ fun LanguageSelectionScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.Start,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(
+                            text = DEFAULT_PROMPT_TEXT,
+                            fontSize = 16.sp,
+                            lineHeight = 24.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = DarkText,
+                            textAlign = TextAlign.Start,
+                            modifier = Modifier.weight(1f)
+                        )
+
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
@@ -192,22 +201,10 @@ fun LanguageSelectionScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Text(
-                            text = DEFAULT_PROMPT_TEXT,
-                            fontSize = 16.sp,
-                            lineHeight = 24.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = DarkText,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
 
-                // Language Cards List (Audio icon shown only on tapped/selected language)
+                // Language Cards List (Audio icon at end on tapped/selected language)
                 options.forEach { option ->
                     val isSelected = selectedOption?.id == option.id
                     Card(
@@ -229,7 +226,7 @@ fun LanguageSelectionScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp, vertical = 18.dp),
-                            horizontalArrangement = Arrangement.Start,
+                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
@@ -240,14 +237,22 @@ fun LanguageSelectionScreen(
                             )
 
                             if (isSelected) {
-                                Spacer(modifier = Modifier.width(14.dp))
-
-                                Icon(
-                                    imageVector = Icons.Default.VolumeUp,
-                                    contentDescription = "Selected Language Audio",
-                                    tint = HeaderBlue,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            onPreviewLanguageAudio(option.tag, option.spokenSentence)
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.VolumeUp,
+                                        contentDescription = "Selected Language Audio",
+                                        tint = HeaderBlue,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                     }
