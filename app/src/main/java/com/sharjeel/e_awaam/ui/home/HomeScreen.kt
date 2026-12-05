@@ -1,9 +1,7 @@
 package com.sharjeel.e_awaam.ui.home
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.PackageManager
-import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
@@ -14,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,7 +161,6 @@ private enum class HomeFeatureItem(
     val englishSubtitle: String,
     val icon: ImageVector
 ) {
-    // 1. CITIZEN
     F01_SERVICE_GUIDES("f01_service_guides", "Service Guides", Icons.AutoMirrored.Outlined.FormatListBulleted),
     F02_DYNAMIC_FORMS("f02_dynamic_forms", "Dynamic Forms", Icons.Outlined.Description),
     F03_ELIGIBILITY_CHECK("f03_eligibility_check", "Eligibility Check", Icons.AutoMirrored.Outlined.FactCheck),
@@ -182,7 +178,6 @@ private enum class HomeFeatureItem(
     F15_APPEAL_GUIDE("f15_appeal_guide", "Appeal Guide", Icons.Outlined.Gavel),
     F16_CITIZEN_HELP("f16_citizen_help", "Citizen Help", Icons.AutoMirrored.Outlined.HelpOutline),
 
-    // 2. KISAN
     F17_INPUT_CHECK("f17_input_check", "Input Check", Icons.Outlined.Science),
     F18_AGRI_SUBSIDIES("f18_agri_subsidies", "Agri Subsidies", Icons.Outlined.AccountBalanceWallet),
     F19_CROP_DOCTOR("f19_crop_doctor", "Crop Doctor", Icons.Outlined.Eco),
@@ -200,7 +195,6 @@ private enum class HomeFeatureItem(
     F31_SOIL_TIP("f31_soil_tip", "Soil Tip", Icons.Outlined.Inventory2),
     F32_KISAN_HELP("f32_kisan_help", "Kisan Help", Icons.AutoMirrored.Outlined.HelpOutline),
 
-    // 3. VAULT & SAFETY
     F33_BIOMETRIC_VAULT("f33_biometric_vault", "Biometric Vault", Icons.Outlined.Lock),
     F34_SCAM_SHIELD("f34_scam_shield", "Scam Shield", Icons.Outlined.GppMaybe),
     F35_LABEL_READER("f35_label_reader", "Label Reader", Icons.Outlined.QrCodeScanner),
@@ -213,7 +207,6 @@ private enum class HomeFeatureItem(
     F42_FAKE_SMS_ALERT("f42_fake_sms_alert", "Fake SMS Alert", Icons.Outlined.SmsFailed),
     F43_SAFETY_GUIDE("f43_safety_guide", "Safety Guide", Icons.Outlined.Policy),
 
-    // 4. TOOLS & HELP
     F44_REMINDERS("f44_reminders", "Reminders", Icons.Outlined.Alarm),
     F45_ASSISTED_MODE("f45_assisted_mode", "Assisted Mode", Icons.Outlined.Group),
     F46_SUBMISSION_TRACKER("f46_submission_tracker", "Status Tracker", Icons.Outlined.Sync),
@@ -235,8 +228,8 @@ private enum class HomeSection {
 }
 
 private fun speechRecognitionLocale(lang: LanguageTag): String = when (lang) {
-    LanguageTag.URDU,
-    LanguageTag.PUNJABI,
+    LanguageTag.URDU -> "ur-PK"
+    LanguageTag.PUNJABI -> "pa-PK"
     LanguageTag.SARAIKI -> "ur-PK"
     LanguageTag.SINDHI -> "sd-PK"
     LanguageTag.PASHTO -> "ps-PK"
@@ -546,6 +539,14 @@ private fun offlineFooterFor(lang: LanguageTag): String = when (lang) {
 
 private fun micPromptFor(lang: LanguageTag): String = bannerTextFor(lang)
 
+private fun thinkingPromptFor(lang: LanguageTag): String = when (lang) {
+    LanguageTag.URDU -> "آواز سمجھی جا رہی ہے..."
+    LanguageTag.PUNJABI -> "آواز سمجھی جا رہی اے..."
+    LanguageTag.SARAIKI -> "آواز سمجھی ویندی پئی اے..."
+    LanguageTag.SINDHI -> "آواز سمجهيو پيو وڃي..."
+    LanguageTag.PASHTO -> "غږ پوهول کیږي..."
+}
+
 private fun micListenPromptFor(lang: LanguageTag): String = when (lang) {
     LanguageTag.URDU -> "سن رہا ہوں... کسی بھی سہولت کا نام یا کمانڈ بولیں"
     LanguageTag.PUNJABI -> "سن رہیا واں... کسے وی سہولت دا ناں یا کمانڈ بولو"
@@ -576,59 +577,6 @@ private fun openPageButtonTextFor(lang: LanguageTag): String = when (lang) {
     LanguageTag.SARAIKI -> "صفحہ ڈیکھو"
     LanguageTag.SINDHI -> "صفحو ڏسو"
     LanguageTag.PASHTO -> "پاڼه وګورئ"
-}
-
-private fun samplePromptsFor(lang: LanguageTag): List<Pair<String, String>> = when (lang) {
-    LanguageTag.PUNJABI -> listOf(
-        "فصل ڈاکٹر کھولیں" to "فصل ڈاکٹر کھولو",
-        "منڈی نرخ ویکھو" to "منڈی نرخ ویکھو",
-        "گندم دا ریٹ" to "گندم دا ریٹ کی اے",
-        "کھاد رہنما" to "کھاد رہنما کھولو",
-        "بینظیر 10500" to "بینظیر دے پیسے کدوں آون گے",
-        "محفوظ والٹ" to "محفوظ والٹ کھولو",
-        "شکایت کرو" to "آف لائن شکایت کھولو",
-        "واپس جاؤ" to "واپس جاؤ"
-    )
-    LanguageTag.SARAIKI -> listOf(
-        "فصل ڈاکٹر ڈیکھو" to "فصل ڈاکٹر کھولو",
-        "منڈی نرخ ڈیکھو" to "منڈی نرخ ڈیکھو",
-        "گندم دا ریٹ" to "گندم دا ریٹ کیا ہے",
-        "کھاد رہنما" to "کھاد رہنما کھولو",
-        "بینظیر 10500" to "بینظیر دے پیسے کڈھاں آسن",
-        "محفوظ والٹ" to "محفوظ والٹ کھولو",
-        "شکایت درج" to "آف لائن شکایت کھولو",
-        "واپس جاؤ" to "واپس جاؤ"
-    )
-    LanguageTag.SINDHI -> listOf(
-        "فصل ڊاڪٽر کوليو" to "فصل ڊاڪٽر کوليو",
-        "منڊي اگهه ڏسو" to "منڊي اگهه ڏسو",
-        "ڪڻڪ جو اگهه" to "ڪڻڪ جو اگهه ڇا آهي",
-        "ڀاڻ رهنما" to "ڀاڻ رهنما کوليو",
-        "بينظير 10500" to "بينظير جا پئسا ڪڏهن ايندا",
-        "محفوظ والٽ" to "محفوظ والٽ کوليو",
-        "شڪايت کوليو" to "آف لائن شڪايت کوليو",
-        "واپس وڃو" to "واپس وڃو"
-    )
-    LanguageTag.PASHTO -> listOf(
-        "د فصل ډاکټر پرانیزئ" to "د فصل ډاکټر پرانیزئ",
-        "د منډۍ نرخونه" to "د منډۍ نرخونه وګورئ",
-        "د غنمو نرخ" to "د غنمو نرخ څومره دی",
-        "د سرې لارښود" to "د سرې لارښود پرانیزئ",
-        "بې نظیر 10500" to "د بې نظیر پیسې کله راځي",
-        "خوندي والټ" to "خوندي والټ پرانیزئ",
-        "شکایت پرانیزئ" to "آف لاین شکایت پرانیزئ",
-        "بیرته لاړ شئ" to "بیرته لاړ شئ"
-    )
-    LanguageTag.URDU -> listOf(
-        "فصل ڈاکٹر کھولیں" to "فصل کا ڈاکٹر کھولیں",
-        "منڈی بھاؤ کھولیں" to "منڈی کے بھاؤ دکھاؤ",
-        "گندم کا ریٹ" to "گندم کا ریٹ کیا ہے",
-        "کھاد گائیڈ کھولیں" to "کھاد گائیڈ کھولیں",
-        "بینظیر 10500" to "بینظیر کے پیسے کب آئیں گے",
-        "والٹ کھولیں" to "محفوظ والٹ کھولیں",
-        "شکایت درج" to "آف لائن شکایت کھولیں",
-        "واپس جاؤ" to "واپس جاؤ"
-    )
 }
 
 @Composable
@@ -688,11 +636,10 @@ fun HomeScreen(
     }
 
     fun navigateImmediately(route: String) {
-        if (route.isBlank()) return
+        if (route.isBlank() || isNavigating) return
         isNavigating = true
         closeVoiceOverlay()
         currentOnNavigateTo(route)
-        isNavigating = false
     }
 
     fun executeAppControl(command: AppControlCommand, spokenFallback: String) {
@@ -777,8 +724,7 @@ fun HomeScreen(
                 )
             }
         }
-
-        if (result.targetRoute != null && result.targetRoute.isNotBlank()) {
+        if (!result.targetRoute.isNullOrBlank()) {
             navigateImmediately(result.targetRoute)
         }
     }
@@ -809,7 +755,7 @@ fun HomeScreen(
                 onReady = {
                     isListening = true
                     showVoiceSheetOverlay = true
-                    voiceStatusMessage = micListenPromptFor(selectedLanguage)
+                    voiceStatusMessage = micListenPromptFor(currentLanguageState)
                 },
                 onBeginningOfSpeech = {
                     isListening = true
@@ -817,30 +763,25 @@ fun HomeScreen(
                 },
                 onEndOfSpeech = {
                     isListening = false
+                    voiceStatusMessage = thinkingPromptFor(currentLanguageState)
                 },
                 onError = { _ ->
                     val lang = currentLanguageState
                     isListening = false
-                    val fallbackText = heardSpokenText.orEmpty()
-                    if (fallbackText.isNotBlank()) {
-                        currentProcessVoiceQuery(fallbackText)
-                    } else {
-                        val retryMsg = notUnderstoodPromptFor(lang)
-                        voiceStatusMessage = retryMsg
-                        currentSpeakText(retryMsg, "HOME_MIC_RETRY_${lang.name}", false)
-                    }
+                    val retryMsg = notUnderstoodPromptFor(lang)
+                    voiceStatusMessage = retryMsg
+                    currentSpeakText(retryMsg, "HOME_MIC_RETRY_${lang.name}", false)
                 },
                 onResults = { spokenText ->
                     val lang = currentLanguageState
                     isListening = false
-                    val finalText = spokenText.ifBlank { heardSpokenText.orEmpty() }
-                    if (finalText.isBlank()) {
+                    if (spokenText.isBlank()) {
                         val retryMsg = notUnderstoodPromptFor(lang)
                         voiceStatusMessage = retryMsg
                         currentSpeakText(retryMsg, "HOME_MIC_EMPTY_${lang.name}", false)
                         return@SpeechHelper
                     }
-                    currentProcessVoiceQuery(finalText)
+                    currentProcessVoiceQuery(spokenText)
                 },
                 onPartialResults = { partial ->
                     if (partial.isNotBlank()) {
@@ -859,30 +800,7 @@ fun HomeScreen(
         }
     }
 
-    val systemSpeechLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val lang = currentLanguageState
-        isListening = false
-        if (result.resultCode == Activity.RESULT_OK) {
-            val spokenMatches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            val spokenText = spokenMatches?.firstOrNull().orEmpty()
-            if (spokenText.isNotBlank()) {
-                heardSpokenText = spokenText
-                currentProcessVoiceQuery(spokenText)
-            } else {
-                val retryMsg = notUnderstoodPromptFor(lang)
-                voiceStatusMessage = retryMsg
-                currentSpeakText(retryMsg, "HOME_MIC_EMPTY_${lang.name}", false)
-            }
-        } else if (heardSpokenText.isNullOrBlank()) {
-            val retryMsg = notUnderstoodPromptFor(lang)
-            voiceStatusMessage = retryMsg
-            currentSpeakText(retryMsg, "HOME_MIC_CANCEL_${lang.name}", false)
-        }
-    }
-
-    fun startNativeSpeechInput() {
+    fun startVoiceSession() {
         if (isPreview || isNavigating) return
         val lang = currentLanguageState
         activeTts?.stop()
@@ -893,29 +811,12 @@ fun HomeScreen(
         voiceStatusMessage = micListenPromptFor(lang)
 
         if (speechHelper != null) {
-            try {
-                speechHelper.startListening()
-            } catch (_: Exception) {
-                try {
-                    val systemIntent = SpeechHelper.createSystemSpeechIntent(context, speechRecognitionLocale(lang))
-                    systemSpeechLauncher.launch(systemIntent)
-                } catch (_: Exception) {
-                    isListening = false
-                    val retryMsg = notUnderstoodPromptFor(lang)
-                    voiceStatusMessage = retryMsg
-                    speakText(retryMsg, "HOME_MIC_ERR_${lang.name}", recordHistory = false)
-                }
-            }
+            speechHelper.startListening()
         } else {
-            try {
-                val systemIntent = SpeechHelper.createSystemSpeechIntent(context, speechRecognitionLocale(lang))
-                systemSpeechLauncher.launch(systemIntent)
-            } catch (_: Exception) {
-                isListening = false
-                val retryMsg = notUnderstoodPromptFor(lang)
-                voiceStatusMessage = retryMsg
-                speakText(retryMsg, "HOME_MIC_UNAVAIL_${lang.name}", recordHistory = false)
-            }
+            isListening = false
+            val retryMsg = notUnderstoodPromptFor(lang)
+            voiceStatusMessage = retryMsg
+            speakText(retryMsg, "HOME_MIC_UNAVAIL_${lang.name}", recordHistory = false)
         }
     }
 
@@ -924,7 +825,7 @@ fun HomeScreen(
     ) { granted ->
         val lang = currentLanguageState
         if (granted) {
-            startNativeSpeechInput()
+            startVoiceSession()
         } else {
             val retryMsg = notUnderstoodPromptFor(lang)
             showVoiceSheetOverlay = true
@@ -937,6 +838,7 @@ fun HomeScreen(
     fun handleMicClick() {
         if (isPreview || isNavigating) return
         if (showVoiceSheetOverlay && isListening) {
+            speechHelper?.stop()
             closeVoiceOverlay()
             return
         }
@@ -946,19 +848,17 @@ fun HomeScreen(
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasAudioPermission) {
-            startNativeSpeechInput()
+            startVoiceSession()
         } else {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    DisposableEffect(activeTts, ownsTts, isNavigating) {
+    DisposableEffect(activeTts, ownsTts) {
         onDispose {
             if (ownsTts) {
-                if (!isNavigating) {
-                    activeTts?.shutdown()
-                }
-            } else if (!isNavigating) {
+                activeTts?.shutdown()
+            } else {
                 activeTts?.stop()
             }
         }
@@ -982,9 +882,17 @@ fun HomeScreen(
         heardSpokenText = heardSpokenText,
         voiceStatusMessage = voiceStatusMessage,
         activeVoiceResult = activeVoiceResult,
-        onCloseVoiceOverlay = { closeVoiceOverlay() },
-        onRetryVoiceInput = { startNativeSpeechInput() },
-        onProcessVoiceQuery = { processVoiceQuery(it) },
+        onCloseVoiceOverlay = {
+            speechHelper?.stop()
+            closeVoiceOverlay()
+        },
+        onRetryVoiceInput = {
+            if (isListening) {
+                speechHelper?.stop()
+            } else {
+                startVoiceSession()
+            }
+        },
         onReplayVoiceResult = {
             activeVoiceResult?.let { res ->
                 speakText(
@@ -1025,7 +933,6 @@ private fun HomeScreenContent(
     activeVoiceResult: VoiceBrainResult? = null,
     onCloseVoiceOverlay: () -> Unit = {},
     onRetryVoiceInput: () -> Unit = {},
-    onProcessVoiceQuery: (String) -> Unit = {},
     onReplayVoiceResult: () -> Unit = {},
     onNavigateToRoute: (String) -> Unit = {},
     onMicClick: () -> Unit,
@@ -1284,7 +1191,6 @@ private fun HomeScreenContent(
                 activeVoiceResult = activeVoiceResult,
                 onClose = onCloseVoiceOverlay,
                 onRetry = onRetryVoiceInput,
-                onProcessQuery = onProcessVoiceQuery,
                 onReplayResult = onReplayVoiceResult,
                 onNavigateToRoute = onNavigateToRoute
             )
@@ -1378,7 +1284,6 @@ private fun VoiceListeningBottomOverlay(
     activeVoiceResult: VoiceBrainResult?,
     onClose: () -> Unit,
     onRetry: () -> Unit,
-    onProcessQuery: (String) -> Unit,
     onReplayResult: () -> Unit,
     onNavigateToRoute: (String) -> Unit
 ) {
@@ -1392,8 +1297,6 @@ private fun VoiceListeningBottomOverlay(
         ),
         label = "micScale"
     )
-
-    val friendlySamplePrompts = remember(selectedLanguage) { samplePromptsFor(selectedLanguage) }
 
     Box(
         modifier = Modifier
@@ -1571,39 +1474,6 @@ private fun VoiceListeningBottomOverlay(
                             style = TextStyle(textDirection = TextDirection.Rtl)
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        friendlySamplePrompts.forEach { (label, query) ->
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .clickable { onProcessQuery(query) },
-                                color = Color(0xFFF3F7F3),
-                                shape = RoundedCornerShape(18.dp),
-                                border = BorderStroke(1.dp, Color(0xFFD3E2D3))
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 13.sp,
-                                    color = Color(0xFF1B5E20),
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    style = TextStyle(textDirection = TextDirection.Rtl)
-                                )
-                            }
-                        }
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1672,7 +1542,7 @@ private fun CategoryGridCard(
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true, name = "Home Screen Multi-Lang Voice Fixed")
+@Preview(showBackground = true, showSystemUi = true, name = "Home Screen Voice Driven")
 @Composable
 private fun HomeScreenPreview() {
     HomeScreenContent(
