@@ -1,7 +1,10 @@
 package com.sharjeel.e_awaam.ui.home
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
@@ -126,6 +129,7 @@ import androidx.core.content.ContextCompat
 import com.sharjeel.e_awaam.domain.engine.AppControlCommand
 import com.sharjeel.e_awaam.domain.engine.EawamVoiceBrain
 import com.sharjeel.e_awaam.domain.engine.VoiceActionType
+import com.sharjeel.e_awaam.domain.engine.VoiceAiEngine
 import com.sharjeel.e_awaam.domain.engine.VoiceBrainResult
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.util.SpeechHelper
@@ -155,6 +159,19 @@ private val ToolsCardBorder = Color(0xFFB5D9D4)
 private val DarkText = Color(0xFF111812)
 private val MutedText = Color(0xFF636B64)
 private val ScrimColor = Color(0x88000000)
+
+private fun isNetworkAvailable(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (_: Throwable) {
+        false
+    }
+}
 
 private enum class HomeFeatureItem(
     val route: String,
@@ -587,7 +604,8 @@ fun HomeScreen(
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     onLanguageChange: (LanguageTag) -> Unit = {},
     autoSpeakOnEnter: Boolean = false,
-    ttsHelper: TtsHelper? = null
+    ttsHelper: TtsHelper? = null,
+    voiceBrain: EawamVoiceBrain? = null
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
@@ -637,9 +655,9 @@ fun HomeScreen(
 
     fun navigateImmediately(route: String) {
         if (route.isBlank() || isNavigating) return
-        isNavigating = true
         closeVoiceOverlay()
         currentOnNavigateTo(route)
+        isNavigating = true
     }
 
     fun executeAppControl(command: AppControlCommand, spokenFallback: String) {
@@ -684,48 +702,81 @@ fun HomeScreen(
     fun processVoiceQuery(rawText: String) {
         if (rawText.isBlank()) return
         val lang = currentLanguageState
+        val isOnline = isNetworkAvailable(context)
         isListening = false
         heardSpokenText = rawText
-        val result = EawamVoiceBrain.processQuery(rawText, lang)
-        activeVoiceResult = result
-        voiceStatusMessage = result.spokenAnswer
+        voiceStatusMessage = thinkingPromptFor(lang)
 
-        when (result.actionType) {
-            VoiceActionType.APP_CONTROL -> {
-                val cmd = result.controlCommand
-                speakText(
-                    result.spokenAnswer,
-                    "HOME_CTRL_${cmd.name}_${lang.name}",
-                    recordHistory = cmd != AppControlCommand.REPEAT_LAST
-                )
-                executeAppControl(cmd, result.spokenAnswer)
-                return
-            }
-            VoiceActionType.CHANGE_LANGUAGE -> {
-                val targetLang = result.newLanguage ?: lang
-                if (isPreview) {
-                    currentOnLanguageChange(targetLang)
-                } else {
-                    activeTts?.stop()
-                    activeTts?.speak(
-                        text = result.spokenAnswer,
-                        lang = targetLang,
-                        utteranceId = "HOME_LANG_${rawText.hashCode()}_${targetLang.name}"
+        coroutineScope.launch {
+            val result = if (!isOnline) {
+                voiceBrain?.processLocalQuery(rawText, lang)
+                    ?: VoiceAiEngine.getInstance(context).processQuery(
+                        rawQuery = rawText,
+                        currentLanguage = lang,
+                        isOnline = false
                     )
-                    lastSpokenAnswer = result.spokenAnswer
-                    currentOnLanguageChange(targetLang)
-                }
-                return
-            }
-            else -> {
-                speakText(
-                    result.spokenAnswer,
-                    "HOME_VOICE_BRAIN_${rawText.hashCode()}_${lang.name}"
+            } else {
+                voiceBrain?.processQuery(
+                    rawQuery = rawText,
+                    currentLanguage = lang,
+                    isOnline = true
+                ) ?: VoiceAiEngine.getInstance(context).processQuery(
+                    rawQuery = rawText,
+                    currentLanguage = lang,
+                    isOnline = true
                 )
             }
-        }
-        if (!result.targetRoute.isNullOrBlank()) {
-            navigateImmediately(result.targetRoute)
+
+            activeVoiceResult = result
+            voiceStatusMessage = result.spokenAnswer
+
+            when (result.actionType) {
+                VoiceActionType.APP_CONTROL -> {
+                    val cmd = result.controlCommand
+                    speakText(
+                        result.spokenAnswer,
+                        "HOME_CTRL_${cmd.name}_${lang.name}",
+                        recordHistory = cmd != AppControlCommand.REPEAT_LAST
+                    )
+                    executeAppControl(cmd, result.spokenAnswer)
+                    return@launch
+                }
+                VoiceActionType.CHANGE_LANGUAGE -> {
+                    val targetLang = result.newLanguage ?: lang
+                    if (isPreview) {
+                        currentOnLanguageChange(targetLang)
+                    } else {
+                        activeTts?.stop()
+                        activeTts?.speak(
+                            text = result.spokenAnswer,
+                            lang = targetLang,
+                            utteranceId = "HOME_LANG_${rawText.hashCode()}_${targetLang.name}"
+                        )
+                        lastSpokenAnswer = result.spokenAnswer
+                        currentOnLanguageChange(targetLang)
+                    }
+                    return@launch
+                }
+                VoiceActionType.ANSWER_QUESTION -> {
+                    speakText(
+                        result.spokenAnswer,
+                        "HOME_VOICE_AI_${rawText.hashCode()}_${lang.name}"
+                    )
+                    if (result.autoNavigate && !result.targetRoute.isNullOrBlank()) {
+                        navigateImmediately(result.targetRoute)
+                    }
+                    return@launch
+                }
+                else -> {
+                    speakText(
+                        result.spokenAnswer,
+                        "HOME_VOICE_BRAIN_${rawText.hashCode()}_${lang.name}"
+                    )
+                }
+            }
+            if (result.autoNavigate && !result.targetRoute.isNullOrBlank()) {
+                navigateImmediately(result.targetRoute)
+            }
         }
     }
 
@@ -749,9 +800,11 @@ fun HomeScreen(
         if (isPreview || !SpeechHelper.isAvailable(context)) {
             null
         } else {
+            val isOnline = isNetworkAvailable(context)
             SpeechHelper(
                 context = context,
                 languageTag = speechRecognitionLocale(selectedLanguage),
+                preferOffline = !isOnline,
                 onReady = {
                     isListening = true
                     showVoiceSheetOverlay = true
@@ -803,6 +856,7 @@ fun HomeScreen(
     fun startVoiceSession() {
         if (isPreview || isNavigating) return
         val lang = currentLanguageState
+        val isOnline = isNetworkAvailable(context)
         activeTts?.stop()
         activeVoiceResult = null
         showVoiceSheetOverlay = true
@@ -811,7 +865,7 @@ fun HomeScreen(
         voiceStatusMessage = micListenPromptFor(lang)
 
         if (speechHelper != null) {
-            speechHelper.startListening()
+            speechHelper.startListening(preferOfflineOverride = !isOnline)
         } else {
             isListening = false
             val retryMsg = notUnderstoodPromptFor(lang)
@@ -838,7 +892,7 @@ fun HomeScreen(
     fun handleMicClick() {
         if (isPreview || isNavigating) return
         if (showVoiceSheetOverlay && isListening) {
-            speechHelper?.stop()
+            speechHelper?.cancel()
             closeVoiceOverlay()
             return
         }
@@ -883,7 +937,7 @@ fun HomeScreen(
         voiceStatusMessage = voiceStatusMessage,
         activeVoiceResult = activeVoiceResult,
         onCloseVoiceOverlay = {
-            speechHelper?.stop()
+            speechHelper?.cancel()
             closeVoiceOverlay()
         },
         onRetryVoiceInput = {
