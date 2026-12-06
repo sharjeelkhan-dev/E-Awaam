@@ -102,13 +102,13 @@ private fun buildLoginOptions(): List<LoginOptionUi> = listOf(
     LoginOptionUi(
         id = ID_LOGIN_BIO,
         label = "انگلی یا چہرے سے کھولیں",
-        speechText = "انگلی یا چہرے سے کھولیں۔",
+        speechText = "انگلی یا چہرے سے کھولیں۔ اس بٹن کو دبا کر بائیو میٹرک تصدیق کریں۔",
         icon = Icons.Outlined.Lock
     ),
     LoginOptionUi(
         id = ID_LOGIN_PHONE,
         label = "موبائل نمبر اور کوڈ",
-        speechText = "موبائل نمبر اور کوڈ سے لاگ ان کریں۔",
+        speechText = "موبائل نمبر اور کوڈ سے لاگ ان کریں۔ اس پر دبا کر فون نمبر والے صفحے پر جائیں۔",
         icon = Icons.Outlined.Phone
     )
 )
@@ -129,7 +129,8 @@ fun LoginWapsiScreen(
     onPhoneLoginRequested: () -> Unit,
     onHelpRequested: (() -> Unit)? = null,
     selectedLanguage: LanguageTag = LanguageTag.URDU,
-    ttsHelper: TtsHelper? = null
+    ttsHelper: TtsHelper? = null,
+    autoPlayPromptOnStart: Boolean = true
 ) {
     val context = LocalContext.current
     val isPreview = LocalInspectionMode.current
@@ -151,16 +152,20 @@ fun LoginWapsiScreen(
         }
     }
 
-    fun toggleSpeak(text: String, id: String) {
-        if (activeAudioId == id) {
-            stopSpeech()
-            return
-        }
+    fun speakNow(text: String, id: String) {
         activeAudioId = id
         if (!isPreview) {
             activeTts?.stop()
             activeTts?.speak(text, selectedLanguage, id)
         }
+    }
+
+    fun toggleSpeak(text: String, id: String) {
+        if (activeAudioId == id) {
+            stopSpeech()
+            return
+        }
+        speakNow(text, id)
     }
 
     fun completeBiometricSuccess() {
@@ -183,7 +188,7 @@ fun LoginWapsiScreen(
         if (activity == null) {
             val msg = "بائیو میٹرک دستیاب نہیں، موبائل نمبر اور کوڈ استعمال کریں۔"
             statusMessage = msg
-            toggleSpeak(msg, ID_LOGIN_BIO)
+            speakNow(msg, ID_LOGIN_BIO)
             return
         }
 
@@ -203,11 +208,11 @@ fun LoginWapsiScreen(
                     "بائیو میٹرک شروع نہیں ہو سکا، موبائل نمبر اور کوڈ استعمال کریں۔"
             }
             statusMessage = msg
-            toggleSpeak(msg, ID_LOGIN_BIO)
+            speakNow(msg, ID_LOGIN_BIO)
             return
         }
 
-        stopSpeech()
+        speakNow("انگلی یا چہرے سے تصدیق شروع ہو رہی ہے۔", ID_LOGIN_BIO)
         statusMessage = null
         isAuthenticating = true
 
@@ -223,7 +228,7 @@ fun LoginWapsiScreen(
                     ) {
                         val msg = "تصدیق مکمل نہیں ہو سکی، دوبارہ کوشش کریں یا موبائل نمبر استعمال کریں۔"
                         statusMessage = msg
-                        toggleSpeak(msg, ID_LOGIN_BIO)
+                        speakNow(msg, ID_LOGIN_BIO)
                     }
                 }
 
@@ -232,7 +237,9 @@ fun LoginWapsiScreen(
                 }
 
                 override fun onAuthenticationFailed() {
-                    statusMessage = "انگلی یا چہرہ نہیں ملا، دوبارہ کوشش کریں۔"
+                    val msg = "انگلی یا چہرہ نہیں ملا، دوبارہ کوشش کریں۔"
+                    statusMessage = msg
+                    speakNow(msg, ID_LOGIN_BIO)
                 }
             }
         )
@@ -250,7 +257,7 @@ fun LoginWapsiScreen(
             isAuthenticating = false
             val msg = "بائیو میٹرک شروع نہیں ہو سکا، موبائل نمبر استعمال کریں۔"
             statusMessage = msg
-            toggleSpeak(msg, ID_LOGIN_BIO)
+            speakNow(msg, ID_LOGIN_BIO)
         }
     }
 
@@ -258,13 +265,20 @@ fun LoginWapsiScreen(
         val helpText = "انگلی یا چہرے سے کھولنے کے لیے بٹن دبائیں، یا موبائل نمبر اور کوڈ سے لاگ ان کریں۔"
         statusMessage = helpText
         onHelpRequested?.invoke()
-        toggleSpeak(helpText, ID_LOGIN_HELP)
+        speakNow(helpText, ID_LOGIN_HELP)
+    }
+
+    LaunchedEffect(autoPlayPromptOnStart, isPreview) {
+        if (!isPreview && autoPlayPromptOnStart) {
+            delay(0.25.seconds)
+            speakNow("واپس آئیں۔ $LOGIN_BANNER_TEXT", ID_LOGIN_PROMPT)
+        }
     }
 
     LaunchedEffect(activeAudioId, isPreview) {
         val currentId = activeAudioId ?: return@LaunchedEffect
         if (isPreview) return@LaunchedEffect
-        delay(2.5.seconds)
+        delay(3.seconds)
         if (activeAudioId == currentId) {
             activeAudioId = null
         }
@@ -290,6 +304,7 @@ fun LoginWapsiScreen(
                     .fillMaxWidth()
                     .background(HeaderGreen)
                     .statusBarsPadding()
+                    .clickable { toggleSpeak("$LOGIN_TITLE۔ $LOGIN_BANNER_TEXT", ID_LOGIN_PROMPT) }
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 horizontalAlignment = Alignment.End
             ) {
@@ -392,7 +407,9 @@ fun LoginWapsiScreen(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(HeaderGreen),
+                            .background(HeaderGreen)
+                            .semantics { role = Role.Button }
+                            .clickable { toggleSpeak(LOGIN_BANNER_TEXT, ID_LOGIN_PROMPT) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -428,8 +445,8 @@ fun LoginWapsiScreen(
                             when (option.id) {
                                 ID_LOGIN_BIO -> triggerBiometricAuthentication()
                                 ID_LOGIN_PHONE -> {
+                                    speakNow("موبائل نمبر اور کوڈ کا صفحہ کھل رہا ہے۔", ID_LOGIN_PHONE)
                                     statusMessage = null
-                                    stopSpeech()
                                     onPhoneLoginRequested()
                                 }
                             }
@@ -462,7 +479,7 @@ fun LoginWapsiScreen(
                         ) {
                             Icon(
                                 imageVector = if (isOptionSpeaking) Icons.Default.Stop else option.icon,
-                                contentDescription = if (isOptionSpeaking) "Stop audio" else null,
+                                contentDescription = if (isOptionSpeaking) "Stop audio" else "Listen option",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
