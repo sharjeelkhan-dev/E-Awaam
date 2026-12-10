@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import com.sharjeel.e_awaam.data.preferences.UserPreferencesRepository
+import com.sharjeel.e_awaam.domain.engine.EawamVoiceBrain
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.ui.citizen.*
 import com.sharjeel.e_awaam.ui.evidence.EvidenceEngineScreen
@@ -43,9 +44,13 @@ import com.sharjeel.e_awaam.ui.voice.VoiceConfirmScreen
 import com.sharjeel.e_awaam.util.TtsHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+
+    @Inject
+    lateinit var voiceBrain: EawamVoiceBrain
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +65,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             EAwaamTheme {
                 val context = LocalContext.current
-                val prefsRepo = remember { UserPreferencesRepository(context) }
+                val prefsRepo = remember(context) { UserPreferencesRepository(context) }
                 val selectedLanguage by prefsRepo.selectedLanguage.collectAsState(initial = LanguageTag.URDU)
                 val isLoggedIn by prefsRepo.isLoggedIn.collectAsState(initial = false)
                 val coroutineScope = rememberCoroutineScope()
@@ -68,6 +73,16 @@ class MainActivity : FragmentActivity() {
                 var currentRoute by remember { mutableStateOf("splash") }
                 var navOrigin by remember { mutableStateOf("onboarding") } // "onboarding" or "login"
                 var showVoiceSheet by remember { mutableStateOf(false) }
+
+                val navigateTo: (String) -> Unit = { route ->
+                    if (route.isNotBlank() && route != currentRoute) {
+                        currentRoute = route
+                    }
+                }
+
+                val navigateHome: () -> Unit = {
+                    currentRoute = "home"
+                }
 
                 val tts = remember(context) {
                     TtsHelper(context)
@@ -89,7 +104,6 @@ class MainActivity : FragmentActivity() {
                             .padding(innerPadding)
                     ) {
                         when (currentRoute) {
-                            // Onboarding flows
                             "splash" -> SplashScreen(
                                 isReturningUser = isLoggedIn,
                                 onSplashFinished = { returning ->
@@ -147,10 +161,10 @@ class MainActivity : FragmentActivity() {
 
                             "sign_up" -> SignUpScreen(
                                 onBack = {
-                                    if (navOrigin == "login") {
-                                        currentRoute = "login_wapsi"
+                                    currentRoute = if (navOrigin == "login") {
+                                        "login_wapsi"
                                     } else {
-                                        currentRoute = "permissions"
+                                        "permissions"
                                     }
                                 },
                                 onSendCode = { currentRoute = "otp_verify" },
@@ -206,411 +220,404 @@ class MainActivity : FragmentActivity() {
                                         prefsRepo.setLanguage(lang)
                                     }
                                 },
+                                onNavigateBack = navigateHome,
                                 ttsHelper = tts,
-                                onNavigateTo = { currentRoute = it }
+                                voiceBrain = voiceBrain,
+                                onNavigateTo = navigateTo
                             )
 
                             "voice_confirm" -> VoiceConfirmScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts,
                                 onConfirmedYes = { currentRoute = "f18_agri_subsidies" }
                             )
 
-                            // ==========================================
                             // 1. CITIZEN PILLAR (F01 - F16)
-                            // ==========================================
                             "f01_service_guides", "service_guides" -> ServiceGuidesScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f02_dynamic_forms", "dynamic_forms" -> DynamicFormsScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f03_eligibility_check", "eligibility_check" -> EligibilityCheckScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f04_entitlements", "entitlement_finder" -> EntitlementFinderScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage
                             )
 
                             "f05_offline_complaints", "offline_complaints" -> OfflineComplaintsScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f06_evidence_kit", "evidence_engine" -> EvidenceEngineScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage
                             )
 
                             "f07_ledger_verify", "ledger_verify" -> LedgerVerifyScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f08_doc_checklist", "doc_checklist" -> DocChecklistScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f09_voice_form_fill", "voice_form_fill" -> VoiceFormFillScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f10_guide_audio", "guide_audio" -> GuideAudioScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f11_scheme_compare", "scheme_compare" -> SchemeCompareScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f12_deadlines", "deadlines" -> DeadlinesScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f13_complaint_draft", "complaint_draft" -> ComplaintDraftScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f14_receipt_hash", "receipt_hash" -> ReceiptHashScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f15_appeal_guide", "appeal_guide" -> AppealGuideScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f16_citizen_help", "citizen_help" -> CitizenHelpScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
-                            // ==========================================
                             // 2. KISAN PILLAR (F17 - F32)
-                            // ==========================================
                             "f17_input_check", "input_check" -> InputCheckScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f18_agri_subsidies", "agri_subsidies" -> AgriSubsidiesScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f19_crop_doctor", "crop_doctor" -> CropDoctorScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f20_crop_damage", "crop_damage" -> CropDamageScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f21_mandi_rates", "mandi_prices" -> MandiPricesScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f22_weather_advisory", "weather_advisory" -> WeatherAdvisoryScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f23_crop_calendar", "crop_calendar" -> CropCalendarScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f24_fertilizer_guide", "fertilizer_guide" -> FertilizerGuideScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f25_seed_verify", "seed_verify" -> SeedVerifyScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f26_subsidy_voucher", "subsidy_voucher" -> SubsidyVoucherScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f27_pest_alert", "pest_alert" -> PestAlertScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f28_irrigation_tip", "irrigation_tip" -> IrrigationTipScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f29_harvest_guide", "harvest_guide" -> HarvestGuideScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f30_mandi_calc", "mandi_calc" -> MandiCalcScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f31_soil_tip", "soil_tip" -> SoilTipScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f32_kisan_help", "kisan_help" -> KisanHelpScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
-                            // ==========================================
                             // 3. VAULT & SAFETY (F33 - F43)
-                            // ==========================================
                             "f33_biometric_vault", "biometric_vault" -> BiometricVaultScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f34_scam_shield", "scam_shield" -> ScamShieldScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f35_label_reader", "label_reader" -> LabelReaderScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f36_private_space", "private_space" -> PrivateSpaceScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f37_cnic_card", "cnic_card" -> CnicCardScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f38_voucher_lock", "voucher_lock" -> VoucherLockScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f39_expiry_alert", "expiry_alert" -> ExpiryAlertScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f40_batch_check", "batch_check" -> BatchCheckScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f41_qr_verify", "qr_verify" -> QrVerifyScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f42_fake_sms_alert", "fake_sms_alert" -> FakeSmsAlertScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f43_safety_guide", "safety_guide" -> SafetyGuideScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
-                            // ==========================================
                             // 4. TOOLS & HELP (F44 - F54)
-                            // ==========================================
                             "f44_reminders", "reminders" -> RemindersScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f45_assisted_mode", "assisted_mode" -> AssistedModeScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f46_submission_tracker", "status_tracker", "submission_tracker" -> SubmissionTrackerScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f47_settings_privacy", "settings_privacy" -> SettingsPrivacyScreen(
-                                onBack = { currentRoute = "home" },
+                                onBack = navigateHome,
                                 selectedLanguage = selectedLanguage
                             )
 
                             "f48_language_packs", "language_packs" -> LanguagePacksScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f49_voice_help", "voice_help" -> VoiceHelpScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f50_sync_queue", "sync_queue" -> SyncQueueScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f51_consent_control", "consent_control" -> ConsentControlScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f52_data_export", "data_export" -> DataExportScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f53_data_delete", "data_delete" -> DataDeleteScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
                             "f54_app_info", "app_info" -> AppInfoScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage,
                                 ttsHelper = tts
                             )
 
-                            // Fallback for registry or custom guides
                             "service_registry" -> RehnumaScreen(
-                                onBack = { currentRoute = "home" },
-                                onNavigateTo = { currentRoute = it },
+                                onBack = navigateHome,
+                                onNavigateTo = navigateTo,
                                 selectedLanguage = selectedLanguage
                             )
 
                             else -> {
                                 FeatureDetailScreen(
                                     featureKey = currentRoute,
-                                    onBack = { currentRoute = "home" },
-                                    onNavigateTo = { currentRoute = it },
+                                    onBack = navigateHome,
+                                    onNavigateTo = navigateTo,
                                     selectedLanguage = selectedLanguage,
                                     ttsHelper = tts
                                 )
@@ -622,9 +629,7 @@ class MainActivity : FragmentActivity() {
                                 onDismiss = { showVoiceSheet = false },
                                 onNavigateTo = { route ->
                                     showVoiceSheet = false
-                                    if (route.isNotBlank()) {
-                                        currentRoute = route
-                                    }
+                                    navigateTo(route)
                                 }
                             )
                         }
