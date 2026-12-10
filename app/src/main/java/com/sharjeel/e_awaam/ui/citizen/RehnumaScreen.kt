@@ -144,6 +144,7 @@ private fun stepSpeechText(stepNumber: Int, stepText: String): String = when (st
 @Composable
 fun RehnumaScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     autoSpeakOnEnter: Boolean = false
 ) {
