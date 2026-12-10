@@ -43,6 +43,7 @@ import androidx.compose.foundation.clickable
 @Composable
 fun SettingsPrivacyScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     onLanguageSelected: (LanguageTag) -> Unit = {}
 ) {
