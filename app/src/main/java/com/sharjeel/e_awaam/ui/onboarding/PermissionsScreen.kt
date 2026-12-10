@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.Button
@@ -402,16 +403,29 @@ fun PermissionsScreen(
                 shape = RoundedCornerShape(16.dp),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
-                Text(
-                    text = NOTICE_TEXT,
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    fontSize = 14.sp,
-                    color = NoticeYellowText,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.End
-                )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = NoticeYellowText,
+                        modifier = Modifier.size(18.dp)
+                    )
+
+                    Text(
+                        text = NOTICE_TEXT,
+                        modifier = Modifier.weight(1f),
+                        fontSize = 14.sp,
+                        color = NoticeYellowText,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.End
+                    )
+                }
             }
         }
     }
