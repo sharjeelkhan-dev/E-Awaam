@@ -2,7 +2,6 @@ package com.sharjeel.e_awaam.ui.onboarding
 
 import android.Manifest
 import android.content.pm.PackageManager
-import com.sharjeel.e_awaam.util.SpeechHelper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -50,8 +49,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,9 +73,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.sharjeel.e_awaam.domain.model.LanguageTag
+import com.sharjeel.e_awaam.util.SpeechHelper
 import com.sharjeel.e_awaam.util.TtsHelper
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private val HeaderBlue = Color(0xFF1361BA)
@@ -98,6 +101,7 @@ private const val DISTRICT_PLACEHOLDER = "ضلع"
 private const val NEXT_BUTTON_TEXT = "آگے"
 
 private const val ID_PS_PROMPT = "PS_PROMPT"
+private const val ID_PS_VOICE_GUIDE = "PS_VOICE_GUIDE"
 private const val ID_PS_VOICE_ERR = "PS_VOICE_ERR"
 private const val ID_ROLE_CITIZEN = "ROLE_CITIZEN"
 private const val ID_ROLE_KISAN = "ROLE_KISAN"
@@ -146,6 +150,11 @@ private fun profileLanguageLocaleTag(language: LanguageTag): String = when (lang
     LanguageTag.SINDHI -> "sd-PK"
     LanguageTag.PASHTO -> "ps-AF"
     LanguageTag.SARAIKI -> "ur-PK"
+}
+
+private fun voiceGuideTextForTarget(target: ProfileVoiceTarget): String = when (target) {
+    ProfileVoiceTarget.NAME -> "اپنا نام بولیں۔"
+    ProfileVoiceTarget.DISTRICT -> "اپنا ضلع بولیں۔"
 }
 
 private fun cleanSpokenProfileField(rawText: String, target: ProfileVoiceTarget): String {
@@ -210,39 +219,27 @@ fun ProfileSetupScreen(
     var heardSpokenSample by remember {
         mutableStateOf(if (isPreview && initialListeningUiOpen) "احمد علی" else "")
     }
+    var listeningSessionToken by remember { mutableIntStateOf(0) }
+
+    val speechHolder = remember { object { var helper: SpeechHelper? = null } }
 
     val activeTts = ttsHelper ?: remember(context, isPreview) {
         if (isPreview) null else TtsHelper(context)
     }
 
-    var handleRecognizedSpokenText: (String, Boolean) -> Unit = { _, _ -> }
-
-    val speechHelper = remember(context, isPreview) {
-        if (isPreview || !SpeechHelper.isAvailable(context)) {
-            null
-        } else {
-            SpeechHelper(
-                context = context,
-                languageTag = profileLanguageLocaleTag(selectedLanguage),
-                onReady = { isRecognizerActive = true },
-                onBeginningOfSpeech = { isRecognizerActive = true },
-                onEndOfSpeech = { isRecognizerActive = false },
-                onError = { _ ->
-                    isRecognizerActive = false
-                    if (heardSpokenSample.isBlank()) {
-                        heardSpokenSample = "آواز سنائی نہیں دی، دوبارہ بولیں"
-                    }
-                },
-                onResults = { bestMatch ->
-                    isRecognizerActive = false
-                    handleRecognizedSpokenText(bestMatch, true)
-                },
-                onPartialResults = { partial ->
-                    if (partial.isNotBlank()) {
-                        handleRecognizedSpokenText(partial, false)
-                    }
-                }
-            )
+    fun destroySpeechHelper() {
+        val current = speechHolder.helper
+        speechHolder.helper = null
+        isRecognizerActive = false
+        if (!isPreview && current != null) {
+            try {
+                current.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                current.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -266,26 +263,23 @@ fun ProfileSetupScreen(
     }
 
     fun stopListeningSession(closeSheet: Boolean = false) {
-        isRecognizerActive = false
-        if (!isPreview) {
-            speechHelper?.stop()
-        }
+        listeningSessionToken += 1
+        destroySpeechHelper()
         if (closeSheet) {
             isListeningUiOpen = false
         }
     }
 
-    handleRecognizedSpokenText = { spokenText, isFinal ->
-        heardSpokenSample = spokenText
-        detectRoleFromSpeech(spokenText)?.let { detectedRole ->
-            selectedRole = detectedRole
-        }
-
-        val extractedValue = cleanSpokenProfileField(spokenText, activeVoiceTarget)
-        if (extractedValue.isNotBlank()) {
-            when (activeVoiceTarget) {
-                ProfileVoiceTarget.NAME -> userName = extractedValue
-                ProfileVoiceTarget.DISTRICT -> district = extractedValue
+    fun applySpokenValueToTarget(spokenText: String, target: ProfileVoiceTarget, isFinal: Boolean) {
+        val cleanedUserSpeech = cleanSpokenProfileField(spokenText, target)
+        if (cleanedUserSpeech.isNotBlank()) {
+            heardSpokenSample = cleanedUserSpeech
+            detectRoleFromSpeech(cleanedUserSpeech)?.let { detectedRole ->
+                selectedRole = detectedRole
+            }
+            when (target) {
+                ProfileVoiceTarget.NAME -> userName = cleanedUserSpeech
+                ProfileVoiceTarget.DISTRICT -> district = cleanedUserSpeech
             }
             if (isFinal) {
                 stopListeningSession(closeSheet = true)
@@ -297,49 +291,102 @@ fun ProfileSetupScreen(
         }
     }
 
-    DisposableEffect(speechHelper, isPreview) {
-        onDispose {
-            stopListeningSession(closeSheet = true)
-            if (!isPreview) {
-                speechHelper?.release()
+    val applySpokenValueState by rememberUpdatedState(newValue = ::applySpokenValueToTarget)
+
+    LaunchedEffect(listeningSessionToken, isListeningUiOpen) {
+        if (!isListeningUiOpen || listeningSessionToken == 0) return@LaunchedEffect
+        val currentToken = listeningSessionToken
+        val sessionTarget = activeVoiceTarget
+
+        if (isPreview) {
+            heardSpokenSample = if (sessionTarget == ProfileVoiceTarget.NAME) "احمد علی" else "لاہور"
+            isRecognizerActive = true
+            return@LaunchedEffect
+        }
+
+        destroySpeechHelper()
+
+        val guideLine = voiceGuideTextForTarget(sessionTarget)
+        activeAudioId = ID_PS_VOICE_GUIDE
+        activeTts?.stop()
+        activeTts?.speak(guideLine, selectedLanguage, ID_PS_VOICE_GUIDE)
+
+        val guideWaitMs = (guideLine.length * 95L + 350L).coerceIn(1400L, 2600L)
+        delay(guideWaitMs.milliseconds)
+
+        if (!isListeningUiOpen || listeningSessionToken != currentToken) return@LaunchedEffect
+
+        if (activeAudioId == ID_PS_VOICE_GUIDE) {
+            activeAudioId = null
+        }
+
+        if (!SpeechHelper.isAvailable(context)) {
+            isRecognizerActive = false
+            heardSpokenSample = "اس فون پر آواز پہچاننے کی سہولت دستیاب نہیں ہے۔"
+            return@LaunchedEffect
+        }
+
+        val helper = SpeechHelper(
+            context = context,
+            languageTag = profileLanguageLocaleTag(selectedLanguage),
+            onReady = {
+                if (listeningSessionToken == currentToken) {
+                    isRecognizerActive = true
+                }
+            },
+            onBeginningOfSpeech = {
+                if (listeningSessionToken == currentToken) {
+                    isRecognizerActive = true
+                }
+            },
+            onEndOfSpeech = {
+                if (listeningSessionToken == currentToken) {
+                    isRecognizerActive = false
+                }
+            },
+            onError = { _ ->
+                if (listeningSessionToken == currentToken) {
+                    isRecognizerActive = false
+                    if (heardSpokenSample.isBlank()) {
+                        heardSpokenSample = "آواز سنائی نہیں دی، دوبارہ بولیں"
+                    }
+                }
+            },
+            onResults = { bestMatch ->
+                if (listeningSessionToken == currentToken) {
+                    isRecognizerActive = false
+                    applySpokenValueState(bestMatch, sessionTarget, true)
+                }
+            },
+            onPartialResults = { partial ->
+                if (listeningSessionToken == currentToken && partial.isNotBlank()) {
+                    applySpokenValueState(partial, sessionTarget, false)
+                }
             }
+        )
+
+        speechHolder.helper = helper
+        try {
+            isRecognizerActive = true
+            helper.startListening()
+        } catch (_: Exception) {
+            destroySpeechHelper()
+            heardSpokenSample = "مائیک شروع نہیں ہو سکا، دوبارہ کوشش کریں۔"
         }
     }
 
-    fun startInAppProfileVoiceRecognition(target: ProfileVoiceTarget = activeVoiceTarget) {
+    fun startGuidedProfileVoiceRecognition(target: ProfileVoiceTarget = activeVoiceTarget) {
         activeVoiceTarget = target
-        if (isPreview) {
-            heardSpokenSample = if (target == ProfileVoiceTarget.NAME) "احمد علی" else "لاہور"
-            isRecognizerActive = true
-            isListeningUiOpen = true
-            return
-        }
-
-        stopSpeech()
         heardSpokenSample = ""
         isListeningUiOpen = true
-
-        if (speechHelper == null) {
-            isRecognizerActive = false
-            heardSpokenSample = "اس فون پر آواز پہچاننے کی سہولت دستیاب نہیں ہے۔"
-            return
-        }
-
-        try {
-            stopListeningSession(closeSheet = false)
-            isRecognizerActive = true
-            speechHelper.startListening()
-        } catch (_: Exception) {
-            isRecognizerActive = false
-            heardSpokenSample = "مائیک شروع نہیں ہو سکا، دوبارہ کوشش کریں۔"
-        }
+        listeningSessionToken += 1
     }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            startInAppProfileVoiceRecognition(activeVoiceTarget)
+            startGuidedProfileVoiceRecognition(activeVoiceTarget)
         } else {
             isListeningUiOpen = false
             toggleSpeak("مائیک کی اجازت درکار ہے۔", ID_PS_VOICE_ERR)
@@ -349,7 +396,7 @@ fun ProfileSetupScreen(
     fun openVoiceListeningFor(target: ProfileVoiceTarget) {
         activeVoiceTarget = target
         if (isPreview) {
-            startInAppProfileVoiceRecognition(target)
+            startGuidedProfileVoiceRecognition(target)
             return
         }
         val hasMicPermission = ContextCompat.checkSelfPermission(
@@ -358,7 +405,7 @@ fun ProfileSetupScreen(
         ) == PackageManager.PERMISSION_GRANTED
 
         if (hasMicPermission) {
-            startInAppProfileVoiceRecognition(target)
+            startGuidedProfileVoiceRecognition(target)
         } else {
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -366,7 +413,7 @@ fun ProfileSetupScreen(
 
     LaunchedEffect(activeAudioId, isPreview) {
         val currentId = activeAudioId ?: return@LaunchedEffect
-        if (isPreview) return@LaunchedEffect
+        if (currentId == ID_PS_VOICE_GUIDE || isPreview) return@LaunchedEffect
         delay(2.5.seconds)
         if (activeAudioId == currentId) {
             activeAudioId = null
@@ -786,7 +833,7 @@ fun ProfileSetupScreen(
                                     if (isRecognizerActive) {
                                         stopListeningSession(closeSheet = false)
                                     } else {
-                                        startInAppProfileVoiceRecognition(activeVoiceTarget)
+                                        startGuidedProfileVoiceRecognition(activeVoiceTarget)
                                     }
                                 },
                             contentAlignment = Alignment.Center
@@ -849,7 +896,7 @@ fun ProfileSetupScreen(
                             }
 
                             Button(
-                                onClick = { startInAppProfileVoiceRecognition(activeVoiceTarget) },
+                                onClick = { startGuidedProfileVoiceRecognition(activeVoiceTarget) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp),
