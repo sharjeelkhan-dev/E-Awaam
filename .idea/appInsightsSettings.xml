@@ -9,9 +9,9 @@
               <option name="connection">
                 <ConnectionSetting>
                   <option name="appId" value="com.sharjeel.e_awaam" />
-                  <option name="mobileSdkAppId" value="1:917084714708:android:45747febe080a34cd36d41" />
-                  <option name="projectId" value="e-awaam" />
-                  <option name="projectNumber" value="917084714708" />
+                  <option name="mobileSdkAppId" value="1:645127536069:android:2712c8e0b3370ea39d9fac" />
+                  <option name="projectId" value="e-awaam-99e19" />
+                  <option name="projectNumber" value="645127536069" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />
