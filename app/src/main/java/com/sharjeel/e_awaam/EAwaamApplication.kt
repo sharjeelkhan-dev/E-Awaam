@@ -4,6 +4,8 @@ import android.app.Application
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.analytics.analytics
 import com.google.firebase.appcheck.appCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -19,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import androidx.core.content.edit
 
 @HiltAndroidApp
 class EAwaamApplication : Application() {
@@ -71,32 +72,23 @@ class EAwaamApplication : Application() {
 
     private fun initFirebaseAndAppCheck() {
         try {
-            if (!FirebaseModule.ensureFirebaseInitialized(this)) {
-                Log.w(
-                    "EAwaamApp",
-                    "Firebase initialization fallback active."
-                )
-            }
+            FirebaseModule.ensureFirebaseInitialized(this)
             val app = FirebaseApp.getInstance()
             val providerFactory = if (BuildConfig.DEBUG) {
-                val debugPrefs = getSharedPreferences("com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider", MODE_PRIVATE)
-                val staticDebugToken = "b1b2c3d4-e5f6-4790-a1b2-c3d4e5f67890"
-                if (debugPrefs.getString("com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider.DEBUG_TOKEN", null) != staticDebugToken) {
-                    debugPrefs.edit {
-                        putString(
-                            "com.google.firebase.appcheck.debug.internal.DebugAppCheckProvider.DEBUG_TOKEN",
-                            staticDebugToken
-                        )
-                    }
-                }
-                Log.i("EAwaamApp", "========================================================")
-                Log.i("EAwaamApp", "App Check Static Debug Token: $staticDebugToken")
-                Log.i("EAwaamApp", "========================================================")
                 DebugAppCheckProviderFactory.getInstance()
             } else {
                 PlayIntegrityAppCheckProviderFactory.getInstance()
             }
             Firebase.appCheck.installAppCheckProviderFactory(providerFactory)
+
+            try {
+                Firebase.analytics.apply {
+                    setAnalyticsCollectionEnabled(true)
+                    setUserProperty("app_platform", "android")
+                    logEvent(FirebaseAnalytics.Event.APP_OPEN, null)
+                }
+            } catch (_: Throwable) {}
+
             Log.i(
                 "EAwaamApp",
                 "Firebase initialized for project=${app.options.projectId} (debug=${BuildConfig.DEBUG})"
