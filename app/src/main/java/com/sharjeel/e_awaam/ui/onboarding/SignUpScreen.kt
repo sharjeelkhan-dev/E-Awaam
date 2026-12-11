@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -390,11 +391,13 @@ fun SignUpScreen(
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = SIGNUP_SUBTITLE,
-                            color = Color.White.copy(alpha = 0.9f),
-                            fontSize = 11.sp
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = SIGNUP_SUBTITLE,
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             },
@@ -514,9 +517,7 @@ fun SignUpScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
-
                         Spacer(modifier = Modifier.width(12.dp))
-
                         Text(
                             text = BANNER_TEXT,
                             fontSize = 15.sp,
@@ -628,16 +629,30 @@ fun SignUpScreen(
                     shape = RoundedCornerShape(16.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
-                    Text(
-                        text = NOTICE_TEXT,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 16.dp),
-                        fontSize = 14.sp,
-                        color = NoticeYellowText,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.End
-                    )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = null,
+                            tint = NoticeYellowText,
+                            modifier = Modifier.size(18.dp)
+                        )
+
+                        Text(
+                            text = NOTICE_TEXT,
+                            modifier = Modifier.weight(1f),
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            color = NoticeYellowText,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.End
+                        )
+                    }
                 }
             }
         }
