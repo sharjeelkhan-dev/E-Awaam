@@ -79,10 +79,12 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.material.icons.extended)
 
-    // Firebase AI Logic & App Check
-    implementation(platform("com.google.firebase:firebase-bom:34.15.0"))
+    // Firebase AI Logic, App Check & Analytics
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-analytics")
     implementation(libs.firebase.appcheck.playintegrity)
+    implementation(libs.play.services.measurement.api)
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
 
