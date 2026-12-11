@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
+import com.google.firebase.analytics.FirebaseAnalytics
 import com.sharjeel.e_awaam.data.preferences.UserPreferencesRepository
 import com.sharjeel.e_awaam.domain.engine.EawamVoiceBrain
 import com.sharjeel.e_awaam.domain.model.LanguageTag
@@ -45,12 +47,34 @@ import com.sharjeel.e_awaam.util.TtsHelper
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Provider
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var voiceBrain: EawamVoiceBrain
+
+    @Inject
+    lateinit var analyticsProvider: Provider<FirebaseAnalytics?>
+
+    private fun logAnalyticsEvent(eventName: String, params: Map<String, String> = emptyMap()) {
+        try {
+            val analytics = analyticsProvider.get() ?: return
+            val bundle = Bundle().apply {
+                params.forEach { (key, value) -> putString(key, value) }
+            }
+            analytics.logEvent(eventName, bundle)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun setAnalyticsUserLanguage(lang: LanguageTag) {
+        try {
+            analyticsProvider.get()?.setUserProperty("user_language", lang.name)
+        } catch (_: Throwable) {
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,8 +98,29 @@ class MainActivity : FragmentActivity() {
                 var navOrigin by remember { mutableStateOf("onboarding") } // "onboarding" or "login"
                 var showVoiceSheet by remember { mutableStateOf(false) }
 
+                LaunchedEffect(selectedLanguage) {
+                    setAnalyticsUserLanguage(selectedLanguage)
+                }
+
+                LaunchedEffect(currentRoute) {
+                    logAnalyticsEvent(
+                        eventName = FirebaseAnalytics.Event.SCREEN_VIEW,
+                        params = mapOf(
+                            FirebaseAnalytics.Param.SCREEN_NAME to currentRoute,
+                            FirebaseAnalytics.Param.SCREEN_CLASS to "MainActivity"
+                        )
+                    )
+                }
+
                 val navigateTo: (String) -> Unit = { route ->
                     if (route.isNotBlank() && route != currentRoute) {
+                        logAnalyticsEvent(
+                            eventName = "feature_opened",
+                            params = mapOf(
+                                "feature_route" to route,
+                                "language" to selectedLanguage.name
+                            )
+                        )
                         currentRoute = route
                     }
                 }
@@ -121,6 +166,11 @@ class MainActivity : FragmentActivity() {
                                 onLanguageSelected = { lang ->
                                     coroutineScope.launch {
                                         prefsRepo.setLanguage(lang)
+                                        setAnalyticsUserLanguage(lang)
+                                        logAnalyticsEvent(
+                                            eventName = "language_selected",
+                                            params = mapOf("language" to lang.name)
+                                        )
                                         currentRoute = "audio_walkthrough"
                                     }
                                 },
@@ -185,6 +235,10 @@ class MainActivity : FragmentActivity() {
                                 onBiometricLoginSuccess = {
                                     coroutineScope.launch {
                                         prefsRepo.setLoggedIn(true)
+                                        logAnalyticsEvent(
+                                            eventName = FirebaseAnalytics.Event.LOGIN,
+                                            params = mapOf(FirebaseAnalytics.Param.METHOD to "biometric")
+                                        )
                                         currentRoute = "profile_setup"
                                     }
                                 },
@@ -205,6 +259,10 @@ class MainActivity : FragmentActivity() {
                                 onCompleteProfile = { _, _, _ ->
                                     coroutineScope.launch {
                                         prefsRepo.setLoggedIn(true)
+                                        logAnalyticsEvent(
+                                            eventName = "profile_completed",
+                                            params = mapOf("language" to selectedLanguage.name)
+                                        )
                                         currentRoute = "home"
                                     }
                                 },
@@ -218,6 +276,11 @@ class MainActivity : FragmentActivity() {
                                 onLanguageChange = { lang ->
                                     coroutineScope.launch {
                                         prefsRepo.setLanguage(lang)
+                                        setAnalyticsUserLanguage(lang)
+                                        logAnalyticsEvent(
+                                            eventName = "language_changed",
+                                            params = mapOf("language" to lang.name)
+                                        )
                                     }
                                 },
                                 onNavigateBack = navigateHome,
