@@ -134,6 +134,7 @@ import com.sharjeel.e_awaam.domain.engine.VoiceBrainResult
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.util.SpeechHelper
 import com.sharjeel.e_awaam.util.TtsHelper
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val HeaderGreen = Color(0xFF1E5E24)
@@ -655,9 +656,13 @@ fun HomeScreen(
 
     fun navigateImmediately(route: String) {
         if (route.isBlank() || isNavigating) return
+        isNavigating = true
         closeVoiceOverlay()
         currentOnNavigateTo(route)
-        isNavigating = true
+        coroutineScope.launch {
+            delay(500L)
+            isNavigating = false
+        }
     }
 
     fun executeAppControl(command: AppControlCommand, spokenFallback: String) {
@@ -762,9 +767,7 @@ fun HomeScreen(
                         result.spokenAnswer,
                         "HOME_VOICE_AI_${rawText.hashCode()}_${lang.name}"
                     )
-                    if (result.autoNavigate && !result.targetRoute.isNullOrBlank()) {
-                        navigateImmediately(result.targetRoute)
-                    }
+                    // Keep overlay open so user can read the AI answer and tap the page button if desired
                     return@launch
                 }
                 else -> {
