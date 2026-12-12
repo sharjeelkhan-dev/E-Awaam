@@ -136,6 +136,7 @@ import com.sharjeel.e_awaam.util.SpeechHelper
 import com.sharjeel.e_awaam.util.TtsHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 private val HeaderGreen = Color(0xFF1E5E24)
 private val ScreenBg = Color(0xFFF5F8F5)
@@ -660,7 +661,7 @@ fun HomeScreen(
         closeVoiceOverlay()
         currentOnNavigateTo(route)
         coroutineScope.launch {
-            delay(500L)
+            delay(500L.milliseconds)
             isNavigating = false
         }
     }
@@ -767,8 +768,11 @@ fun HomeScreen(
                         result.spokenAnswer,
                         "HOME_VOICE_AI_${rawText.hashCode()}_${lang.name}"
                     )
-                    // Keep overlay open so user can read the AI answer and tap the page button if desired
-                    return@launch
+                    if (result.autoNavigate && !result.targetRoute.isNullOrBlank()) {
+                        navigateImmediately(result.targetRoute)
+                    } else {
+                        return@launch
+                    }
                 }
                 else -> {
                     speakText(
