@@ -1,5 +1,8 @@
 package com.sharjeel.e_awaam.ui.voice
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,25 +31,44 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sharjeel.e_awaam.domain.engine.IntentParseResult
 import com.sharjeel.e_awaam.domain.engine.RecognizedIntent
+import com.sharjeel.e_awaam.domain.engine.VoiceAiEngine
 import com.sharjeel.e_awaam.domain.engine.VoiceIntentParser
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import com.sharjeel.e_awaam.ui.theme.EmeraldLight
 import com.sharjeel.e_awaam.ui.theme.GreenPrimary
-import kotlinx.coroutines.delay
-import kotlin.time.Duration.Companion.milliseconds
+import com.sharjeel.e_awaam.util.SpeechHelper
+import com.sharjeel.e_awaam.util.TtsHelper
+import kotlinx.coroutines.launch
+
+private fun isNetworkAvailable(context: Context): Boolean {
+    return try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (_: Throwable) {
+        false
+    }
+}
 
 private fun assistantTitleFor(lang: LanguageTag): String = when (lang) {
     LanguageTag.URDU -> "صوتی معاون (Voice Assistant)"
@@ -80,6 +102,14 @@ private fun transcriptLabelFor(lang: LanguageTag): String = when (lang) {
     LanguageTag.PASHTO -> "ویل شوې جمله (Transcript)"
 }
 
+private fun languageDisplayName(lang: LanguageTag): String = when (lang) {
+    LanguageTag.URDU -> "Urdu"
+    LanguageTag.PUNJABI -> "Punjabi"
+    LanguageTag.SARAIKI -> "Saraiki"
+    LanguageTag.SINDHI -> "Sindhi"
+    LanguageTag.PASHTO -> "Pashto"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceAssistantBottomSheet(
@@ -87,27 +117,120 @@ fun VoiceAssistantBottomSheet(
     onNavigateTo: (String) -> Unit,
     selectedLanguage: LanguageTag = LanguageTag.URDU
 ) {
+    val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
+    val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val parser = remember { VoiceIntentParser() }
+    val aiEngine = remember(context, isPreview) {
+        if (isPreview) null else VoiceAiEngine.getInstance(context)
+    }
+    val ttsHelper = remember(context, isPreview) {
+        if (isPreview) null else TtsHelper(context)
+    }
 
     var spokenQuery by remember { mutableStateOf("") }
     var parseResult by remember { mutableStateOf<IntentParseResult?>(null) }
+    var aiReplyText by remember { mutableStateOf<String?>(null) }
+    var isAiLoading by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(true) }
 
+    fun evaluateQuery(queryText: String, allowAi: Boolean) {
+        val clean = queryText.trim()
+        if (clean.isBlank()) {
+            parseResult = null
+            aiReplyText = null
+            return
+        }
+        val local = parser.parseIntent(clean)
+        parseResult = local
+        aiReplyText = null
+
+        val shouldUseAi = allowAi &&
+                !isPreview &&
+                aiEngine != null &&
+                isNetworkAvailable(context) &&
+                (local.intent == RecognizedIntent.UNKNOWN || local.confidence < 0.6f)
+
+        if (!shouldUseAi) return
+
+        isAiLoading = true
+        coroutineScope.launch {
+            try {
+                val prompt = """
+                    You are E-Awam helpful voice assistant for citizens and farmers in Pakistan.
+                    Answer the user's question clearly and concisely in 1 to 3 short spoken-friendly sentences in ${languageDisplayName(selectedLanguage)}.
+                    Query: "$clean"
+                """.trimIndent()
+                val answer = aiEngine.generateContent(prompt = prompt, isOnline = true)
+                if (answer.isNotBlank()) {
+                    aiReplyText = answer
+                    ttsHelper?.speak(
+                        text = answer,
+                        lang = selectedLanguage,
+                        utteranceId = "SHEET_AI_${clean.hashCode()}"
+                    )
+                }
+            } finally {
+                isAiLoading = false
+            }
+        }
+    }
+
+    val speechHelper = remember(context, isPreview, selectedLanguage) {
+        if (isPreview || !SpeechHelper.isAvailable(context)) {
+            null
+        } else {
+            SpeechHelper(
+                context = context,
+                languageTag = when (selectedLanguage) {
+                    LanguageTag.SINDHI -> "sd-PK"
+                    LanguageTag.PASHTO -> "ps-PK"
+                    else -> "ur-PK"
+                },
+                onReady = { isListening = true },
+                onBeginningOfSpeech = { isListening = true },
+                onEndOfSpeech = { isListening = false },
+                onError = { _ -> isListening = false },
+                onResults = { resultText ->
+                    isListening = false
+                    val text = resultText.ifBlank { spokenQuery }
+                    if (text.isNotBlank()) {
+                        spokenQuery = text
+                        evaluateQuery(text, allowAi = true)
+                    }
+                },
+                onPartialResults = { partial ->
+                    if (partial.isNotBlank()) {
+                        spokenQuery = partial
+                        evaluateQuery(partial, allowAi = false)
+                    }
+                }
+            )
+        }
+    }
+
+    DisposableEffect(speechHelper, ttsHelper, isPreview) {
+        onDispose {
+            if (!isPreview) {
+                speechHelper?.release()
+                ttsHelper?.shutdown()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
-        isListening = true
-        delay(2500.milliseconds)
-        if (spokenQuery.isEmpty()) {
-            spokenQuery = "کھاد کی سبسڈی چیک کریں"
-            parseResult = parser.parseIntent(spokenQuery)
-            delay(500.milliseconds)
-            onDismiss()
-            onNavigateTo("entitlement_finder")
+        if (!isPreview && speechHelper != null) {
+            speechHelper.startListening()
         }
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            speechHelper?.stop()
+            ttsHelper?.stop()
+            onDismiss()
+        },
         sheetState = sheetState,
         containerColor = Color.White
     ) {
@@ -143,10 +266,12 @@ fun VoiceAssistantBottomSheet(
             ) {
                 IconButton(
                     onClick = {
-                        isListening = !isListening
-                        if (!isListening && spokenQuery.isEmpty()) {
-                            spokenQuery = "میری گندم سبسڈی چیک کریں"
-                            parseResult = parser.parseIntent(spokenQuery)
+                        if (isListening) {
+                            speechHelper?.stop()
+                            isListening = false
+                        } else {
+                            isListening = true
+                            speechHelper?.startListening()
                         }
                     },
                     modifier = Modifier.size(70.dp)
@@ -171,12 +296,12 @@ fun VoiceAssistantBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Spoken Query Text Input or Sample Quick Options
+            // Spoken Query Text Input
             OutlinedTextField(
                 value = spokenQuery,
                 onValueChange = {
                     spokenQuery = it
-                    parseResult = parser.parseIntent(it)
+                    evaluateQuery(it, allowAi = false)
                 },
                 label = { Text(transcriptLabelFor(selectedLanguage)) },
                 modifier = Modifier.fillMaxWidth(),
@@ -193,7 +318,7 @@ fun VoiceAssistantBottomSheet(
                 Button(
                     onClick = {
                         spokenQuery = "سبسڈی چیک کریں"
-                        parseResult = parser.parseIntent(spokenQuery)
+                        evaluateQuery(spokenQuery, allowAi = true)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = GreenPrimary),
                     shape = RoundedCornerShape(20.dp)
@@ -203,7 +328,7 @@ fun VoiceAssistantBottomSheet(
                 Button(
                     onClick = {
                         spokenQuery = "موسم کا حال"
-                        parseResult = parser.parseIntent(spokenQuery)
+                        evaluateQuery(spokenQuery, allowAi = true)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = GreenPrimary),
                     shape = RoundedCornerShape(20.dp)
@@ -213,7 +338,7 @@ fun VoiceAssistantBottomSheet(
                 Button(
                     onClick = {
                         spokenQuery = "شکایت درج کریں"
-                        parseResult = parser.parseIntent(spokenQuery)
+                        evaluateQuery(spokenQuery, allowAi = true)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldLight, contentColor = GreenPrimary),
                     shape = RoundedCornerShape(20.dp)
@@ -224,8 +349,19 @@ fun VoiceAssistantBottomSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Parsed Result Card
+            if (isAiLoading) {
+                Text(
+                    text = "AI جواب تیار کیا جا رہا ہے...",
+                    fontSize = 13.sp,
+                    color = GreenPrimary,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Parsed / AI Result Card
             parseResult?.let { result ->
+                val displayText = aiReplyText ?: result.promptUrdu
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = EmeraldLight),
@@ -236,24 +372,43 @@ fun VoiceAssistantBottomSheet(
                             .fillMaxWidth()
                             .padding(16.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "TTS Read Aloud",
-                                tint = GreenPrimary
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    ttsHelper?.speak(
+                                        text = displayText,
+                                        lang = selectedLanguage,
+                                        utteranceId = "SHEET_SPEAK_${displayText.hashCode()}"
+                                    )
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = "TTS Read Aloud",
+                                    tint = GreenPrimary
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = result.promptUrdu,
+                                text = displayText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = GreenPrimary
+                                color = GreenPrimary,
+                                modifier = Modifier.weight(1f)
                             )
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "مقصود (Intent): ${result.intent.name} • اعتمادی حد: ${(result.confidence * 100).toInt()}%",
+                            text = if (aiReplyText != null) {
+                                "ذریعہ: Firebase AI • مقصود: ${result.intent.name}"
+                            } else {
+                                "مقصود (Intent): ${result.intent.name} • اعتمادی حد: ${(result.confidence * 100).toInt()}%"
+                            },
                             fontSize = 11.sp,
                             color = Color.Gray
                         )
@@ -262,6 +417,8 @@ fun VoiceAssistantBottomSheet(
 
                         Button(
                             onClick = {
+                                speechHelper?.stop()
+                                ttsHelper?.stop()
                                 onDismiss()
                                 when (result.intent) {
                                     RecognizedIntent.CHECK_SUBSIDY -> onNavigateTo("entitlement_finder")
