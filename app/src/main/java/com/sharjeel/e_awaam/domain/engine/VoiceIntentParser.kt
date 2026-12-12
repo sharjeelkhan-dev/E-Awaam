@@ -1,5 +1,9 @@
 package com.sharjeel.e_awaam.domain.engine
 
+import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
+
 enum class RecognizedIntent {
     CHECK_SUBSIDY,
     SUBMIT_COMPLAINT,
@@ -21,10 +25,11 @@ data class IntentParseResult(
     val promptUrdu: String
 )
 
-class VoiceIntentParser {
+@Singleton
+class VoiceIntentParser @Inject constructor() {
 
     fun parseIntent(spokenText: String): IntentParseResult {
-        val query = spokenText.lowercase().trim()
+        val query = normalizeText(spokenText)
 
         if (query.isEmpty()) {
             return IntentParseResult(
@@ -92,12 +97,20 @@ class VoiceIntentParser {
                     promptUrdu = "جعلی میسج اور فراڈ کی جانچ کا سیکشن کھولا جا رہا ہے۔"
                 )
             }
-            containsAny(query, "label", "دوائی", "لیبل", "تاريخ", "medicine", "expiry") -> {
+            containsAny(query, "label", "دوائی", "لیبل", "تاریخ", "medicine", "expiry") -> {
                 IntentParseResult(
                     intent = RecognizedIntent.SCAN_LABEL,
                     confidence = 0.88f,
                     originalQuery = spokenText,
                     promptUrdu = "ادویات اور مصنوعات کے لیبل اسکیننگ کا عمل شروع ہو رہا ہے۔"
+                )
+            }
+            containsAny(query, "guide", "رہنما", "فارم", "طریقہ", "کاغذات", "registry") -> {
+                IntentParseResult(
+                    intent = RecognizedIntent.SERVICE_GUIDES,
+                    confidence = 0.87f,
+                    originalQuery = spokenText,
+                    promptUrdu = "خدمات رہنما اور فارمز کا صفحہ کھولا جا رہا ہے۔"
                 )
             }
             else -> {
@@ -111,7 +124,25 @@ class VoiceIntentParser {
         }
     }
 
+    private fun normalizeText(text: String): String {
+        return text
+            .lowercase(Locale.ROOT)
+            .replace("\u064A", "\u06CC") // ي -> ی
+            .replace("\u0649", "\u06CC") // ى -> ی
+            .replace("\u0643", "\u06A9") // ك -> ک
+            .replace("\u0647", "\u06C1") // ه -> ہ
+            .replace("\u0629", "\u06C1") // ة -> ہ
+            .replace("\u0623", "\u0627") // أ -> ا
+            .replace("\u0625", "\u0627") // إ -> ا
+            .replace("\u0622", "\u0627") // آ -> ا
+            .replace(Regex("[\u064B-\u065F\u0670]"), "")
+            .trim()
+    }
+
     private fun containsAny(text: String, vararg keywords: String): Boolean {
-        return keywords.any { text.contains(it) }
+        return keywords.any { keyword ->
+            val normalizedKeyword = normalizeText(keyword)
+            normalizedKeyword.isNotEmpty() && text.contains(normalizedKeyword)
+        }
     }
 }
