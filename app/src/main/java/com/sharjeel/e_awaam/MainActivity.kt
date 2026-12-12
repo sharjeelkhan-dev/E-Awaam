@@ -670,10 +670,11 @@ class MainActivity : FragmentActivity() {
                                 ttsHelper = tts
                             )
 
-                            "service_registry" -> RehnumaScreen(
+                            "service_registry" -> ServiceGuidesScreen(
                                 onBack = navigateHome,
                                 onNavigateTo = navigateTo,
-                                selectedLanguage = selectedLanguage
+                                selectedLanguage = selectedLanguage,
+                                ttsHelper = tts
                             )
 
                             else -> {
