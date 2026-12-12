@@ -15,14 +15,15 @@ class TtsHelper(
     private val appContext = context.applicationContext
     private var tts: TextToSpeech? = null
     private var isInitialized = false
+    private var triedSystemFallback = false
     private var pendingSpeak: Triple<String, LanguageTag, String>? = null
 
     init {
         val initListener = TextToSpeech.OnInitListener { status -> onInit(status) }
-        // Prefer Google TTS engine if available on device, fallback to default system engine
         tts = try {
             TextToSpeech(appContext, initListener, "com.google.android.tts")
         } catch (_: Throwable) {
+            triedSystemFallback = true
             try {
                 TextToSpeech(appContext, initListener)
             } catch (_: Throwable) {
@@ -33,15 +34,22 @@ class TtsHelper(
 
     private fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
-            // Fallback to default system TTS engine if Google TTS engine failed
-            try {
-                tts?.shutdown()
-                tts = TextToSpeech(appContext) { fallbackStatus ->
-                    handleInitComplete(fallbackStatus == TextToSpeech.SUCCESS)
+            if (!triedSystemFallback) {
+                triedSystemFallback = true
+                try {
+                    val previous = tts
+                    tts = null
+                    previous?.shutdown()
+                    tts = TextToSpeech(appContext) { fallbackStatus ->
+                        handleInitComplete(fallbackStatus == TextToSpeech.SUCCESS)
+                    }
+                    return
+                } catch (_: Exception) {
+                    handleInitComplete(false)
+                    return
                 }
-            } catch (_: Exception) {
-                handleInitComplete(false)
             }
+            handleInitComplete(false)
             return
         }
         handleInitComplete(true)
@@ -74,6 +82,8 @@ class TtsHelper(
                 pendingSpeak = null
                 speak(text, lang, id)
             }
+        } else {
+            pendingSpeak = null
         }
         onInitResult(isInitialized)
     }
@@ -167,17 +177,12 @@ class TtsHelper(
         }
     }
 
-    /**
-     * Transliterates any Shahmukhi Punjabi / Urdu-script sentence into native Gurmukhi script
-     * so Google TTS (pa-IN) reads every screen fluently in authentic Punjabi accent.
-     */
     private fun shahmukhiToGurmukhi(input: String): String {
         val cleaned = normalizeForPhoneticTts(input)
             .replace("۔", "। ")
             .replace("،", ", ")
             .replace("؟", "? ")
 
-        // Common high-frequency Punjabi/Urdu words & suffixes mapped accurately to Gurmukhi
         val wordDictionary = mapOf(
             "میرے" to "ਮੇਰੇ",
             "میرا" to "ਮੇਰਾ",
@@ -314,7 +319,6 @@ class TtsHelper(
     }
 
     private fun transliterateShahmukhiWord(word: String): String {
-        // Handle aspirated digraphs first
         val w = word
             .replace("بھ", "ਭ")
             .replace("پھ", "ਫ")
@@ -329,7 +333,7 @@ class TtsHelper(
             .replace("ڑھ", "ੜ੍ਹ")
             .replace("نھ", "ਨ੍ਹ")
             .replace("مھ", "ਮ੍ਹ")
-            .replace("لھ", "ਲ੍ਹ")
+            .replace("ਲھ", "ਲ੍ਹ")
 
         val sb = StringBuilder()
         var i = 0
@@ -339,7 +343,6 @@ class TtsHelper(
             val isEnd = (i == w.length - 1)
             val next = if (i + 1 < w.length) w[i + 1] else null
 
-            // Already converted Gurmukhi character
             if (ch in '\u0A00'..'\u0A7F') {
                 sb.append(ch)
                 i++
@@ -397,7 +400,7 @@ class TtsHelper(
                 }
                 'ے' -> sb.append("ੇ")
                 'ئ', 'ؤ', 'ء' -> sb.append("ਇ")
-                'ّ' -> {} // Tashdeed skipped cleanly
+                'ّ' -> {}
                 'َ', 'ِ', 'ُ', 'ٰ' -> {}
                 else -> sb.append(ch)
             }
@@ -437,7 +440,7 @@ class TtsHelper(
                     if (matchedPunjabiVoice != null) {
                         engine.voice = matchedPunjabiVoice
                     } else if (engine.voice?.locale?.language.equals("ur", ignoreCase = true)) {
-                        engine.voice = engine.defaultVoice
+                        engine.defaultVoice?.let { engine.voice = it }
                     }
                 }
                 LanguageTag.SARAIKI -> {
@@ -525,19 +528,28 @@ class TtsHelper(
         }
     }
 
-    private fun splitIntoSpeakableChunks(text: String): List<String> {
-        val rawParts = text.split("۔", "।", ".", "!", "؟", "?", "\n")
+    private fun splitIntoSpeakableChunks(text: String, maxChunkSize: Int = 180): List<String> {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return emptyList()
+
+        val rawParts = cleaned.split("۔", "।", ".", "!", "؟", "?", "\n")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        if (rawParts.isEmpty()) return listOf(text.trim())
+        val expandedParts = if (rawParts.isEmpty()) {
+            cleaned.chunked(maxChunkSize)
+        } else {
+            rawParts.flatMap { part ->
+                if (part.length <= maxChunkSize) listOf(part) else part.chunked(maxChunkSize)
+            }
+        }
 
         val result = mutableListOf<String>()
         val builder = StringBuilder()
-        for (part in rawParts) {
+        for (part in expandedParts) {
             if (builder.isEmpty()) {
                 builder.append(part)
-            } else if (builder.length + part.length + 2 <= 180) {
+            } else if (builder.length + part.length + 2 <= maxChunkSize) {
                 builder.append("। ").append(part)
             } else {
                 result.add(builder.toString())
@@ -566,12 +578,14 @@ class TtsHelper(
     }
 
     fun stop() {
+        pendingSpeak = null
         try {
             tts?.stop()
         } catch (_: Exception) {}
     }
 
     fun shutdown() {
+        pendingSpeak = null
         try {
             tts?.stop()
             tts?.shutdown()
