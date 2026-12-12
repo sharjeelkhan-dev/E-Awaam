@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.sharjeel.e_awaam.domain.engine.RecognizedIntent
 import com.sharjeel.e_awaam.domain.engine.VoiceIntentParser
 import com.sharjeel.e_awaam.ui.theme.GreenPrimary
+import com.sharjeel.e_awaam.util.SpeechHelper
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -49,21 +53,77 @@ fun VoiceListeningScreen(
     onBack: () -> Unit,
     onNavigateByIntent: (RecognizedIntent, String) -> Unit
 ) {
+    val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
     val parser = remember { VoiceIntentParser() }
+
     var isListening by remember { mutableStateOf(true) }
     var spokenInput by remember { mutableStateOf("") }
-    var recognizedText by remember { mutableStateOf("مائیک آن ہے، بولنا شروع کریں... (Listening automatically)") }
+    var recognizedText by remember { mutableStateOf("مائیک آن ہے، بولنا شروع کریں... (Listening)") }
 
-    // Automatically start listening state on launch
+    val speechHelper = remember(context, isPreview) {
+        if (isPreview || !SpeechHelper.isAvailable(context)) {
+            null
+        } else {
+            SpeechHelper(
+                context = context,
+                languageTag = "ur-PK",
+                onReady = {
+                    isListening = true
+                    recognizedText = "مائیک تیار ہے، بولیں..."
+                },
+                onBeginningOfSpeech = {
+                    isListening = true
+                },
+                onEndOfSpeech = {
+                    isListening = false
+                },
+                onError = { _ ->
+                    isListening = false
+                    if (spokenInput.isBlank()) {
+                        recognizedText = "آواز موصول نہیں ہوئی۔ نیچے دیے گئے آف لائن احکامات استعمال کریں:"
+                    }
+                },
+                onResults = { resultText ->
+                    isListening = false
+                    val text = resultText.ifBlank { spokenInput }
+                    if (text.isNotBlank()) {
+                        spokenInput = text
+                        recognizedText = "آواز سنائی دی: \"$text\""
+                        val parsed = parser.parseIntent(text)
+                        onNavigateByIntent(parsed.intent, text)
+                    }
+                },
+                onPartialResults = { partial ->
+                    if (partial.isNotBlank()) {
+                        spokenInput = partial
+                        recognizedText = partial
+                    }
+                }
+            )
+        }
+    }
+
+    DisposableEffect(speechHelper, isPreview) {
+        onDispose {
+            if (!isPreview) {
+                speechHelper?.release()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
-        isListening = true
-        delay(3000.milliseconds) // Simulate automatic active listening window
-        if (spokenInput.isEmpty()) {
-            recognizedText = "آواز سنائی دی: \"کھاد کی سبسڈی چیک کریں\""
-            isListening = false
-            delay(800.milliseconds)
-            val parsed = parser.parseIntent("کھاد کی سبسڈی چیک کریں")
-            onNavigateByIntent(parsed.intent, "کھاد کی سبسڈی چیک کریں")
+        if (!isPreview && speechHelper != null) {
+            speechHelper.startListening()
+        } else {
+            delay(3000.milliseconds)
+            if (spokenInput.isEmpty()) {
+                recognizedText = "آواز سنائی دی: \"کھاد کی سبسڈی چیک کریں\""
+                isListening = false
+                delay(600.milliseconds)
+                val parsed = parser.parseIntent("کھاد کی سبسڈی چیک کریں")
+                onNavigateByIntent(parsed.intent, "کھاد کی سبسڈی چیک کریں")
+            }
         }
     }
 
@@ -143,15 +203,20 @@ fun VoiceListeningScreen(
             Box(
                 modifier = Modifier
                     .size(130.dp)
-                    .background(if (isListening) Color(0xFFE53935).copy(alpha = 0.2f) else Color(0xFF2E7D32).copy(alpha = 0.2f), CircleShape),
+                    .background(
+                        if (isListening) Color(0xFFE53935).copy(alpha = 0.2f) else Color(0xFF2E7D32).copy(alpha = 0.2f),
+                        CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 IconButton(
                     onClick = {
-                        isListening = !isListening
-                        if (!isListening && spokenInput.isNotEmpty()) {
-                            val parsed = parser.parseIntent(spokenInput)
-                            onNavigateByIntent(parsed.intent, spokenInput)
+                        if (isListening) {
+                            speechHelper?.stop()
+                            isListening = false
+                        } else {
+                            isListening = true
+                            speechHelper?.startListening()
                         }
                     },
                     modifier = Modifier.size(100.dp)
@@ -236,7 +301,12 @@ fun VoiceListeningScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(imageVector = Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = GreenPrimary, modifier = Modifier.size(20.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = null,
+                                tint = GreenPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Text(text = "🗣️ \"$cmd\"", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
