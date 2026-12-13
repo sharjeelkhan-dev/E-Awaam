@@ -15,12 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +40,7 @@ import com.sharjeel.e_awaam.util.TtsHelper
 @Composable
 fun WeatherAdvisoryScreen(
     onBack: () -> Unit,
+    onNavigateTo: (String) -> Unit = {},
     selectedLanguage: LanguageTag = LanguageTag.URDU,
     ttsHelper: TtsHelper? = null
 ) {
@@ -55,8 +58,8 @@ fun WeatherAdvisoryScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column {
-                    Text("ہروشم روا مسوم • Weather & Advice", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text("موسم اور زرعی مشورے (${selectedLanguage.nativeName})", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    Text("موسم اور زرعی مشورے • Weather & Advice", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("موسم اور فصلی کیلنڈر (${selectedLanguage.nativeName})", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
                 }
             }
         }
@@ -83,13 +86,13 @@ fun WeatherAdvisoryScreen(
                         Column {
                             Text("آج کا موسم (Weather Today)", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = GreenPrimary)
                             Text("31°C", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = GreenPrimary)
-                            Text("صاف، شام کو ہلکی شراب/ہوا", fontSize = 13.sp)
+                            Text("صاف، شام کو ہلکی ہوا اور بارش کا امکان", fontSize = 13.sp)
                         }
                         Icon(imageVector = Icons.Default.Cloud, contentDescription = null, tint = GreenPrimary, modifier = Modifier.height(60.dp).width(60.dp))
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("زرعی مشورہ: آج پانی نہ رکاوٹ کریں، شام کو بارش کا امکان ہے۔ ماہرینِ زراعت سے بھی پوچھیں۔", fontSize = 13.sp, color = Color.DarkGray)
+                    Text("زرعی مشورہ: آج پانی نہ دیں، شام کو بارش کا امکان ہے۔ ماہرینِ زراعت سے مشورہ کریں۔", fontSize = 13.sp, color = Color.DarkGray)
                 }
             }
 
@@ -148,7 +151,18 @@ fun WeatherAdvisoryScreen(
                     ) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("ہروشم کا صوتی پیغام سنیں (Play Audio Advice)")
+                        Text("صوتی پیغام سنیں (Play Audio Advice)")
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedButton(
+                        onClick = { onNavigateTo("crop_doctor") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Eco, contentDescription = null, tint = GreenPrimary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("فصل ڈاکٹر سے مشورہ کریں (Crop Doctor)")
                     }
                 }
             }
