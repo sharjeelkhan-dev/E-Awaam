@@ -6,6 +6,7 @@ import com.google.firebase.ai.GenerativeModel
 import com.sharjeel.e_awaam.di.FirebaseModule
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import dagger.hilt.android.qualifiers.ApplicationContext
+import org.json.JSONObject
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -29,6 +30,21 @@ enum class AppControlCommand {
     SCROLL_UP
 }
 
+enum class VoiceResolutionSource {
+    SYSTEM_COMMAND,
+    LANGUAGE_SWITCH,
+    ONLINE_AI,
+    OFFLINE_CATALOG
+}
+
+enum class AiFallbackReason {
+    NONE,
+    OFFLINE,
+    NULL_OR_EMPTY_RESPONSE,
+    EXCEPTION,
+    AI_EXPLICIT_NONE
+}
+
 data class VoiceBrainResult(
     val query: String,
     val actionType: VoiceActionType,
@@ -39,7 +55,9 @@ data class VoiceBrainResult(
     val actionButtonText: String? = null,
     val autoNavigate: Boolean = true,
     val newLanguage: LanguageTag? = null,
-    val controlCommand: AppControlCommand = AppControlCommand.NONE
+    val controlCommand: AppControlCommand = AppControlCommand.NONE,
+    val source: VoiceResolutionSource = VoiceResolutionSource.OFFLINE_CATALOG,
+    val fallbackReason: AiFallbackReason = AiFallbackReason.NONE
 )
 
 private data class VoiceFeatureEntry(
@@ -57,7 +75,11 @@ class EawamVoiceBrain @Inject constructor(
     @param:ApplicationContext private val appContext: Context? = null
 ) {
 
-    fun processLocalQuery(rawQuery: String, currentLanguage: LanguageTag): VoiceBrainResult {
+    fun processLocalQuery(
+        rawQuery: String,
+        currentLanguage: LanguageTag,
+        currentRoute: String = "home"
+    ): VoiceBrainResult {
         val query = rawQuery.trim()
         val clean = normalizeText(query)
 
@@ -68,149 +90,43 @@ class EawamVoiceBrain @Inject constructor(
                 spokenAnswer = "براہ کرم مائیک کا بٹن دبا کر اپنا سوال یا سروس کا نام بولیں۔",
                 displayTitle = "آواز موصول نہیں ہوئی",
                 displayDetails = "براہ کرم مائیک کا بٹن دبا کر اپنا سوال یا سروس کا نام بولیں، جیسے 'گندم کا ریٹ' یا 'خدمات رہنما'۔",
-                autoNavigate = false
+                autoNavigate = false,
+                source = VoiceResolutionSource.OFFLINE_CATALOG
             )
         }
 
-        // ========================================================
-        // 1. APP & NAVIGATION CONTROL COMMANDS
-        // ========================================================
-        if (containsAny(clean, "واپس", "پیچھے", "بیک", "go back", "back")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.APP_CONTROL,
-                spokenAnswer = "واپس جا رہے ہیں۔",
-                displayTitle = "واپس",
-                displayDetails = "پچھلے صفحے پر واپس جا رہے ہیں۔",
-                controlCommand = AppControlCommand.GO_BACK,
-                autoNavigate = false
-            )
-        }
+        // 1. Immediate UI & navigation control commands
+        matchSystemControl(rawQuery, clean)?.let { return it }
 
-        if (containsAny(clean, "ہوم", "مین مینو", "گھر", "مرکزی", "home", "go home")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.APP_CONTROL,
-                spokenAnswer = "ہوم اسکرین پر جا رہے ہیں۔",
-                displayTitle = "ہوم اسکرین",
-                displayDetails = "مرکزی صفحے پر واپس جا رہے ہیں۔",
-                targetRoute = "home",
-                autoNavigate = true,
-                controlCommand = AppControlCommand.GO_HOME
-            )
-        }
+        // 2. Dynamic language switching
+        matchLanguageSwitch(rawQuery, clean)?.let { return it }
 
-        if (containsAny(clean, "بند کرو", "اوورلے بند", "خاموش", "close", "dismiss", "stop")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.APP_CONTROL,
-                spokenAnswer = "بند کر دیا گیا ہے۔",
-                displayTitle = "بند کریں",
-                displayDetails = "صوتی ونڈو بند کی جا رہی ہے۔",
-                controlCommand = AppControlCommand.CLOSE_OVERLAY,
-                autoNavigate = false
-            )
-        }
-
-        if (containsAny(clean, "دوبارہ سنو", "پھر سناؤ", "دوبارہ پڑھو", "repeat", "say again")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.APP_CONTROL,
-                spokenAnswer = "جواب دوبارہ سنایا جا رہا ہے۔",
-                displayTitle = "دوبارہ سنیں",
-                displayDetails = "پچھلا صوتی جواب دوبارہ سنایا جا رہا ہے۔",
-                controlCommand = AppControlCommand.REPEAT_LAST,
-                autoNavigate = false
-            )
-        }
-
-        // ========================================================
-        // 2. DYNAMIC LANGUAGE SWITCHING
-        // ========================================================
-        if (containsAny(clean, "اردو", "urdu")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.CHANGE_LANGUAGE,
-                spokenAnswer = "زبان اردو میں تبدیل کر دی گئی ہے۔",
-                displayTitle = "زبان تبدیل: اردو",
-                displayDetails = "ایپ اب اردو زبان میں معلومات اور صوتی رہنمائی فراہم کرے گی۔",
-                newLanguage = LanguageTag.URDU,
-                autoNavigate = false
-            )
-        }
-        if (containsAny(clean, "پنجابی", "punjabi")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.CHANGE_LANGUAGE,
-                spokenAnswer = "زبان پنجابی وچ بدل دتی گئی اے۔",
-                displayTitle = "زبان تبدیل: پنجابی",
-                displayDetails = "ایپ ہن پنجابی زبان وچ صوتی رہنمائی دیوے گی۔",
-                newLanguage = LanguageTag.PUNJABI,
-                autoNavigate = false
-            )
-        }
-        if (containsAny(clean, "پشتو", "pashto")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.CHANGE_LANGUAGE,
-                spokenAnswer = "ژبه پښتو ته بدله شوه.",
-                displayTitle = "ژبه بدله: پښتو",
-                displayDetails = "ایپ اوس په پښتو ژبه کې غږیز لارښود وړاندې کوي.",
-                newLanguage = LanguageTag.PASHTO,
-                autoNavigate = false
-            )
-        }
-        if (containsAny(clean, "سندھی", "sindhi")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.CHANGE_LANGUAGE,
-                spokenAnswer = "ٻولي سنڌي ۾ تبديل ڪئي وئي آهي.",
-                displayTitle = "ٻولي تبديل: سنڌي",
-                displayDetails = "ايپ هاڻي سنڌي ٻوليءَ ۾ معلومات ۽ صوتي رهنمائي ڏيندي.",
-                newLanguage = LanguageTag.SINDHI,
-                autoNavigate = false
-            )
-        }
-        if (containsAny(clean, "سرائیکی", "saraiki")) {
-            return VoiceBrainResult(
-                query = rawQuery,
-                actionType = VoiceActionType.CHANGE_LANGUAGE,
-                spokenAnswer = "زبان سرائیکی وچ تبدیل کر ڈتی گئی اے۔",
-                displayTitle = "زبان تبدیل: سرائیکی",
-                displayDetails = "ایپ ہن سرائیکی زبان وچ معلومات تے صوتی رہنمائی ڈیسی۔",
-                newLanguage = LanguageTag.SARAIKI,
-                autoNavigate = false
-            )
-        }
-
-        // ========================================================
-        // 3. ALL 54 FEATURES OFFLINE SPEECH MATCHER
-        // ========================================================
-        val matchedFeature = FEATURE_SPECS.firstOrNull { entry ->
-            entry.keywords.any { kw ->
-                val normKw = normalizeText(kw)
-                normKw.isNotEmpty() && clean.contains(normKw)
-            }
+        // 3. Offline-first priority for crop_doctor when already in field diagnosis
+        val matchedFeature = if (currentRoute == "crop_doctor" && containsAny(clean, "علاج", "پتا", "بیماری", "اسپرے", "diagnosis")) {
+            FEATURE_BY_ROUTE["crop_doctor"]
+        } else {
+            // Specific (longest) phrases match before broad keywords
+            FEATURE_SPECS
+                .flatMap { spec -> spec.keywords.map { kw -> spec to normalizeText(kw) } }
+                .filter { (_, normKw) -> normKw.isNotEmpty() && clean.contains(normKw) }
+                .maxByOrNull { (_, normKw) -> normKw.length }
+                ?.first
         }
 
         if (matchedFeature != null) {
             return VoiceBrainResult(
                 query = rawQuery,
-                actionType = if (matchedFeature.isSystemHelp) {
-                    VoiceActionType.SYSTEM_HELP
-                } else {
-                    VoiceActionType.NAVIGATE
-                },
+                actionType = if (matchedFeature.isSystemHelp) VoiceActionType.SYSTEM_HELP else VoiceActionType.NAVIGATE,
                 spokenAnswer = "${matchedFeature.title} کھولا جا رہا ہے۔",
                 displayTitle = matchedFeature.title,
                 displayDetails = "• ${matchedFeature.description}",
                 targetRoute = matchedFeature.routeId,
                 actionButtonText = matchedFeature.actionButtonText,
-                autoNavigate = true
+                autoNavigate = true,
+                source = VoiceResolutionSource.OFFLINE_CATALOG
             )
         }
 
-        // Unmatched query: Do NOT navigate to a wrong screen!
         return VoiceBrainResult(
             query = rawQuery,
             actionType = VoiceActionType.NOT_UNDERSTOOD,
@@ -218,22 +134,19 @@ class EawamVoiceBrain @Inject constructor(
             displayTitle = "کمانڈ واضح نہیں ہوئی",
             displayDetails = "سنا گیا متن: \"$rawQuery\"\nکوئی غلط صفحہ نہیں کھولا گیا، براہ کرم دوبارہ بولیں۔",
             targetRoute = null,
-            autoNavigate = false
+            autoNavigate = false,
+            source = VoiceResolutionSource.OFFLINE_CATALOG
         )
     }
 
-    /**
-     * Primary entry point:
-     * - System controls and language changes execute locally immediately.
-     * - When online, queries Gemini AI dynamically across all 54 features.
-     * - When offline, uses local keyword/intent matching across all 54 features.
-     */
     suspend fun processQuery(
         rawQuery: String,
         currentLanguage: LanguageTag,
-        isOnline: Boolean
+        isOnline: Boolean,
+        currentRoute: String = "home",
+        recentTurns: List<String> = emptyList()
     ): VoiceBrainResult {
-        val localResult = processLocalQuery(rawQuery, currentLanguage)
+        val localResult = processLocalQuery(rawQuery, currentLanguage, currentRoute)
 
         if (localResult.actionType == VoiceActionType.APP_CONTROL ||
             localResult.actionType == VoiceActionType.CHANGE_LANGUAGE
@@ -241,37 +154,65 @@ class EawamVoiceBrain @Inject constructor(
             return localResult
         }
 
-        if (isOnline && rawQuery.isNotBlank()) {
-            val aiResponse = askFirebaseAi(rawQuery.trim(), currentLanguage)
-            if (aiResponse != null) {
-                val parsed = parseStructuredAiReply(aiResponse)
-                if (parsed.answer.isNotBlank()) {
-                    val resolvedRoute = parsed.route ?: localResult.targetRoute
-                    val shouldNavigate = !resolvedRoute.isNullOrBlank()
-                    val matchedEntry = FEATURE_BY_ROUTE[resolvedRoute]
-
-                    return VoiceBrainResult(
-                        query = rawQuery,
-                        actionType = if (shouldNavigate) VoiceActionType.NAVIGATE else VoiceActionType.ANSWER_QUESTION,
-                        spokenAnswer = parsed.answer,
-                        displayTitle = if (shouldNavigate) {
-                            matchedEntry?.title ?: localResult.displayTitle.ifBlank { "ای-عوام AI" }
-                        } else {
-                            "ای-عوام AI معاون"
-                        },
-                        displayDetails = parsed.answer,
-                        targetRoute = resolvedRoute,
-                        actionButtonText = if (shouldNavigate) "صفحہ کھولیں ➔" else null,
-                        autoNavigate = shouldNavigate
-                    )
-                }
-            }
+        if (!isOnline || rawQuery.isBlank()) {
+            return localResult.copy(fallbackReason = AiFallbackReason.OFFLINE)
         }
 
-        return localResult
+        val aiAttempt = askFirebaseAi(
+            query = rawQuery.trim(),
+            language = currentLanguage,
+            currentRoute = currentRoute,
+            recentTurns = recentTurns
+        )
+
+        if (aiAttempt.rawText.isNullOrBlank()) {
+            Log.w("EawamVoiceBrain", "AI fallback -> ${aiAttempt.reason} for query='$rawQuery'")
+            return localResult.copy(fallbackReason = aiAttempt.reason)
+        }
+
+        val parsed = parseStructuredAiReply(aiAttempt.rawText)
+        if (parsed.answer.isBlank()) {
+            return localResult.copy(fallbackReason = AiFallbackReason.NULL_OR_EMPTY_RESPONSE)
+        }
+
+        // Respect explicit AI NONE: do not let local keywords overwrite it
+        val resolvedRoute = if (parsed.explicitNone) null else parsed.route
+        val shouldNavigate = resolvedRoute != null
+        val matchedEntry = FEATURE_BY_ROUTE[resolvedRoute]
+
+        val result = VoiceBrainResult(
+            query = rawQuery,
+            actionType = if (shouldNavigate) VoiceActionType.NAVIGATE else VoiceActionType.ANSWER_QUESTION,
+            spokenAnswer = parsed.answer,
+            displayTitle = if (shouldNavigate) {
+                matchedEntry?.title ?: "ای-عوام AI"
+            } else {
+                "ای-عوام AI معاون"
+            },
+            displayDetails = parsed.answer,
+            targetRoute = resolvedRoute,
+            actionButtonText = if (shouldNavigate) "صفحہ کھولیں ➔" else null,
+            autoNavigate = shouldNavigate,
+            source = VoiceResolutionSource.ONLINE_AI,
+            fallbackReason = if (parsed.explicitNone) AiFallbackReason.AI_EXPLICIT_NONE else AiFallbackReason.NONE
+        )
+
+        Log.d(
+            "EawamVoiceBrain",
+            "trace query='$rawQuery' from=$currentRoute src=${result.source} " +
+                    "reason=${result.fallbackReason} route=${result.targetRoute}"
+        )
+        return result
     }
 
-    private suspend fun askFirebaseAi(query: String, language: LanguageTag): String? {
+    private data class AiAttempt(val rawText: String?, val reason: AiFallbackReason)
+
+    private suspend fun askFirebaseAi(
+        query: String,
+        language: LanguageTag,
+        currentRoute: String,
+        recentTurns: List<String>
+    ): AiAttempt {
         val languageName = when (language) {
             LanguageTag.URDU -> "Urdu"
             LanguageTag.PUNJABI -> "Punjabi"
@@ -281,23 +222,26 @@ class EawamVoiceBrain @Inject constructor(
         }
 
         val catalogText = FEATURE_SPECS.joinToString("\n") { spec ->
-            "- ${spec.routeId}: ${spec.description}"
+            "- ${spec.routeId}:${spec.description}"
         }
+        val historyText = recentTurns.takeLast(4).joinToString(" | ").ifBlank { "none" }
 
         val prompt = """
             You are E-Awam AI voice assistant for citizens and farmers in Pakistan.
-            Analyze the user's spoken voice command carefully across all 54 available app features.
+            Analyze the user's spoken voice command dynamically across all 54 available app features.
+            Current route: $currentRoute
+            Recent turns: $historyText
+            Language tag: $languageName (fallback: ur-PK)
 
             STRICT NAVIGATION RULE:
-            - ONLY set ROUTE to an exact route id from the list below if the user requests or clearly needs that feature/screen.
-            - If no screen fits or it is general conversation, set ROUTE: NONE.
+            - ONLY set route to an exact route id from the list below if navigation is clearly needed.
+            - If no screen fits or it is general conversation, set route to "NONE".
 
             Available screens (54 features):
             $catalogText
 
-            Respond strictly in this two-line format (no markdown, no asterisks):
-            ROUTE: <exact route id from list above or NONE>
-            ANSWER: <1 to 2 short spoken-friendly sentences in $languageName responding clearly and politely>
+            Return ONLY valid JSON (no markdown, no asterisks):
+            {"route":"<exact route id or NONE>","answer":"<1 to 2 short spoken-friendly sentences in $languageName>"}
 
             User query: "$query"
         """.trimIndent()
@@ -316,25 +260,59 @@ class EawamVoiceBrain @Inject constructor(
                     prompt = prompt
                 )
             }
-            raw.trim().takeIf { it.isNotEmpty() }
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) {
+                AiAttempt(null, AiFallbackReason.NULL_OR_EMPTY_RESPONSE)
+            } else {
+                AiAttempt(trimmed, AiFallbackReason.NONE)
+            }
         } catch (t: Throwable) {
             Log.w("EawamVoiceBrain", "Firebase AI generateContent failed: ${t.message}")
-            null
+            AiAttempt(null, AiFallbackReason.EXCEPTION)
         }
     }
 
-    internal data class ParsedAiReply(val route: String?, val answer: String)
+    internal data class ParsedAiReply(
+        val route: String?,
+        val answer: String,
+        val explicitNone: Boolean = false
+    )
 
     internal fun parseStructuredAiReply(rawReply: String): ParsedAiReply {
-        val lines = rawReply.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val cleaned = rawReply
+            .removePrefix("```json")
+            .removePrefix("```")
+            .removeSuffix("```")
+            .trim()
+
+        val jsonStart = cleaned.indexOf('{')
+        val jsonEnd = cleaned.lastIndexOf('}')
+        if (jsonStart in 0..<jsonEnd) {
+            runCatching {
+                val obj = JSONObject(cleaned.substring(jsonStart, jsonEnd + 1))
+                val rawRoute = normalizeRouteCandidate(obj.optString("route", ""))
+                val answer = obj.optString("answer", "")
+                    .replace("*", "")
+                    .replace("#", "")
+                    .trim()
+                val isNone = rawRoute.isEmpty() || rawRoute == "none" || rawRoute == "null"
+                val validRoute = rawRoute.takeIf { !isNone && it in SUPPORTED_ROUTES }
+                return ParsedAiReply(validRoute, answer, explicitNone = isNone)
+            }
+        }
+
+        val lines = cleaned.lines().map { it.trim() }.filter { it.isNotEmpty() }
         var detectedRoute: String? = null
+        var explicitNone = false
         val answerParts = mutableListOf<String>()
 
         for (line in lines) {
             when {
                 line.startsWith("ROUTE:", ignoreCase = true) -> {
-                    val candidate = line.substringAfter(":").trim().lowercase(Locale.ROOT)
-                    if (candidate != "none" && candidate in SUPPORTED_ROUTES) {
+                    val candidate = normalizeRouteCandidate(line.substringAfter(":"))
+                    if (candidate == "none" || candidate == "null") {
+                        explicitNone = true
+                    } else if (candidate in SUPPORTED_ROUTES) {
                         detectedRoute = candidate
                     }
                 }
@@ -350,40 +328,55 @@ class EawamVoiceBrain @Inject constructor(
             .replace("*", "")
             .replace("#", "")
             .trim()
-        return ParsedAiReply(detectedRoute, finalAnswer)
+        return ParsedAiReply(detectedRoute, finalAnswer, explicitNone = explicitNone)
     }
 
-    private fun normalizeText(text: String): String {
-        return text
-            .lowercase(Locale.ROOT)
-            .replace("\u064A", "\u06CC")
-            .replace("\u0649", "\u06CC")
-            .replace("\u0643", "\u06A9")
-            .replace("\u0647", "\u06C1")
-            .replace("\u0629", "\u06C1")
-            .replace("\u0623", "\u0627")
-            .replace("\u0625", "\u0627")
-            .replace("\u0622", "\u0627")
-            .replace(Regex("[\u064B-\u065F\u0670]"), "")
-            .replace("؟", " ")
-            .replace("۔", " ")
-            .replace(".", " ")
-            .replace(",", " ")
-            .replace("،", " ")
-            .replace("-", " ")
-            .trim()
-    }
+    private fun normalizeRouteCandidate(raw: String): String =
+        raw.trim().trim('`', '"', '\'', ' ', '.', ',').lowercase(Locale.ROOT)
 
-    private fun containsAny(text: String, vararg keywords: String): Boolean {
-        return keywords.any { keyword ->
-            val target = normalizeText(keyword)
-            target.isNotEmpty() && text.contains(target)
+    private fun matchSystemControl(rawQuery: String, clean: String): VoiceBrainResult? =
+        when {
+            containsAny(clean, "واپس", "پیچھے", "بیک", "go back", "back") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.APP_CONTROL, "واپس جا رہے ہیں۔", "واپس", "پچھلے صفحے پر واپس جا رہے ہیں۔", controlCommand = AppControlCommand.GO_BACK, autoNavigate = false, source = VoiceResolutionSource.SYSTEM_COMMAND)
+            containsAny(clean, "ہوم", "مین مینو", "گھر", "مرکزی", "home", "go home") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.APP_CONTROL, "ہوم اسکرین پر جا رہے ہیں۔", "ہوم اسکرین", "مرکزی صفحے پر واپس جا رہے ہیں۔", targetRoute = "home", autoNavigate = true, controlCommand = AppControlCommand.GO_HOME, source = VoiceResolutionSource.SYSTEM_COMMAND)
+            containsAny(clean, "بند کرو", "اوورلے بند", "خاموش", "close", "dismiss", "stop") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.APP_CONTROL, "بند کر دیا گیا ہے۔", "بند کریں", "صوتی ونڈو بند کی جا رہی ہے۔", controlCommand = AppControlCommand.CLOSE_OVERLAY, autoNavigate = false, source = VoiceResolutionSource.SYSTEM_COMMAND)
+            containsAny(clean, "دوبارہ سنو", "پھر سناؤ", "دوبارہ پڑھو", "repeat", "say again") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.APP_CONTROL, "جواب دوبارہ سنایا جا رہا ہے۔", "دوبارہ سنیں", "پچھلا صوتی جواب دوبارہ سنایا جا رہا ہے۔", controlCommand = AppControlCommand.REPEAT_LAST, autoNavigate = false, source = VoiceResolutionSource.SYSTEM_COMMAND)
+            else -> null
         }
-    }
+
+    private fun matchLanguageSwitch(rawQuery: String, clean: String): VoiceBrainResult? =
+        when {
+            containsAny(clean, "اردو", "urdu") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.CHANGE_LANGUAGE, "زبان اردو میں تبدیل کر دی گئی ہے۔", "زبان تبدیل: اردو", "ایپ اب اردو زبان میں معلومات اور صوتی رہنمائی فراہم کرے گی۔", newLanguage = LanguageTag.URDU, autoNavigate = false, source = VoiceResolutionSource.LANGUAGE_SWITCH)
+            containsAny(clean, "پنجابی", "punjabi") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.CHANGE_LANGUAGE, "زبان پنجابی وچ بدل دتی گئی اے۔", "زبان تبدیل: پنجابی", "ایپ ہن پنجابی زبان وچ صوتی رہنمائی دیوے گی۔", newLanguage = LanguageTag.PUNJABI, autoNavigate = false, source = VoiceResolutionSource.LANGUAGE_SWITCH)
+            containsAny(clean, "پشتو", "pashto") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.CHANGE_LANGUAGE, "ژبه پښتو ته بدله شوه.", "ژبه بدله: پښتو", "ایپ اوس په پښتو ژبه کې غږیز لارښود وړاندې کوي.", newLanguage = LanguageTag.PASHTO, autoNavigate = false, source = VoiceResolutionSource.LANGUAGE_SWITCH)
+            containsAny(clean, "سندھی", "sindhi") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.CHANGE_LANGUAGE, "ٻولي سنڌي ۾ تبديل ڪئي وئي آهي.", "ٻولي تبديل: سنڌي", "ايپ هاڻي سنڌي ٻوليءَ ۾ معلومات ۽ صوتي رهنمائي ڏيندي.", newLanguage = LanguageTag.SINDHI, autoNavigate = false, source = VoiceResolutionSource.LANGUAGE_SWITCH)
+            containsAny(clean, "سرائیکی", "saraiki") ->
+                VoiceBrainResult(rawQuery, VoiceActionType.CHANGE_LANGUAGE, "زبان سرائیکی وچ تبدیل کر ڈتی گئی اے۔", "زبان تبدیل: سرائیکی", "ایپ ہن سرائیکی زبان وچ معلومات تے صوتی رہنمائی ڈیسی.", newLanguage = LanguageTag.SARAIKI, autoNavigate = false, source = VoiceResolutionSource.LANGUAGE_SWITCH)
+            else -> null
+        }
+
+    private fun normalizeText(text: String): String =
+        text.lowercase(Locale.ROOT)
+            .replace("\u064A", "\u06CC").replace("\u0649", "\u06CC")
+            .replace("\u0643", "\u06A9").replace("\u0647", "\u06C1").replace("\u0629", "\u06C1")
+            .replace("\u0623", "\u0627").replace("\u0625", "\u0627").replace("\u0622", "\u0627")
+            .replace(Regex("[\u064B-\u065F\u0670]"), "")
+            .replace(Regex("[؟۔.,،\\-]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    private fun containsAny(text: String, vararg keywords: String): Boolean =
+        keywords.any { kw -> normalizeText(kw).let { it.isNotEmpty() && text.contains(it) } }
 
     companion object {
         private val FEATURE_SPECS: List<VoiceFeatureEntry> = listOf(
-            // 1 - 27: Core & Existing Routes (specific multi-word phrases placed first)
             VoiceFeatureEntry("crop_damage", "فصل نقصان رپورٹ", "Crop damage reporting for rain, flood, storm, or hail", listOf("فصل نقصان", "نقصان رپورٹ", "سیلاب", "crop damage", "flood")),
             VoiceFeatureEntry("seed_verify", "بیج تصدیق", "Certified and approved seed verification", listOf("بیج تصدیق", "بیج چیک", "بیج", "seed verify", "seed check")),
             VoiceFeatureEntry("fertilizer_guide", "کھاد رہنما", "Fertilizer dosage per acre, urea, DAP, potash, and timing", listOf("کھاد رہنما", "کھاد گائیڈ", "کھاد کی مقدار", "کھاد", "یوریا", "ڈی اے پی", "fertilizer", "urea", "dap")),
@@ -411,8 +404,6 @@ class EawamVoiceBrain @Inject constructor(
             VoiceFeatureEntry("scam_shield", "اسکیم شیلڈ", "Fraud and scam SMS, fake lottery, and 8171 checker", listOf("اسکیم", "فراڈ", "دھوکہ", "جعلی", "8171", "شیلڈ", "scam", "fake")),
             VoiceFeatureEntry("settings_privacy", "ترتیبات و پرائیویسی", "App settings, privacy controls, and data preferences", listOf("ترتیبات", "سیٹنگز", "رازداری", "پرائیویسی", "settings", "privacy")),
             VoiceFeatureEntry("home", "ہوم اسکرین", "Main home screen of E-Awam", listOf("ہوم اسکرین", "مرکزی صفحہ", "home screen")),
-
-            // 28 - 54: Remaining 27 Features (apne NavHost ke exact route strings se match karein)
             VoiceFeatureEntry("feature_28", "شناختی کارڈ والٹ", "Dedicated CNIC card view and details", listOf("شناختی کارڈ والٹ", "میرا کارڈ", "cnic card")),
             VoiceFeatureEntry("feature_29", "یاد دہانی اور الرٹس", "Voice reminders and alerts for bills, water, and renewals", listOf("یاد دہانی", "الارم", "reminder", "alarm")),
             VoiceFeatureEntry("feature_30", "آخری تاریخیں", "Important deadlines for applications and bills", listOf("آخری تاریخ", "ڈیڈ لائن", "deadline")),
