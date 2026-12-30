@@ -804,7 +804,6 @@ fun SignUpScreen(
         }
     }
 }
-
 @Preview(showBackground = true, showSystemUi = true, name = "Sign Up Screen Preview")
 @Composable
 private fun SignUpScreenPreview() {
