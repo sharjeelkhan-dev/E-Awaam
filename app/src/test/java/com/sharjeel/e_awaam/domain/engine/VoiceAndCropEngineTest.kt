@@ -1,9 +1,5 @@
-package com.sharjeel.e_awaam
+package com.sharjeel.e_awaam.domain.engine
 
-import com.sharjeel.e_awaam.domain.engine.EawamVoiceBrain
-import com.sharjeel.e_awaam.domain.engine.RecognizedIntent
-import com.sharjeel.e_awaam.domain.engine.VoiceActionType
-import com.sharjeel.e_awaam.domain.engine.VoiceIntentParser
 import com.sharjeel.e_awaam.domain.model.LanguageTag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
