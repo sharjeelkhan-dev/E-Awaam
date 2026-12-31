@@ -33,6 +33,13 @@ android {
         noCompress += listOf("tflite", "bin")
     }
 
+    testOptions {
+        unitTests {
+            isReturnDefaultValues = true
+            isIncludeAndroidResources = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -86,7 +93,7 @@ dependencies {
     implementation(libs.firebase.appcheck.playintegrity)
     implementation(libs.play.services.measurement.api)
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
-    releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
+    releaseImplementation(libs.firebase.appcheck.playintegrity)
 
     // ML Kit (Text Recognition & Barcode Scanning)
     implementation(libs.play.services.mlkit.text.recognition)
@@ -129,9 +136,13 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("app.cash.turbine:turbine:1.2.0")
+    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("org.json:json:20240303")
+
     androidTestImplementation(libs.androidx.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
