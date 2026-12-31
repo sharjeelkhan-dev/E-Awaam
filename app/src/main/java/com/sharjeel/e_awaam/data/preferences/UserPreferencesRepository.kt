@@ -1,6 +1,8 @@
 package com.sharjeel.e_awaam.data.preferences
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,7 +14,10 @@ import kotlinx.coroutines.flow.map
 
 private val Context.dataStore by preferencesDataStore(name = "eawaam_user_prefs")
 
-class UserPreferencesRepository(private val context: Context) {
+class UserPreferencesRepository internal constructor(
+    private val dataStore: DataStore<Preferences>
+) {
+    constructor(context: Context) : this(context.applicationContext.dataStore)
 
     companion object {
         private val KEY_LANGUAGE = stringPreferencesKey("selected_language")
@@ -22,55 +27,55 @@ class UserPreferencesRepository(private val context: Context) {
         private val KEY_IS_LOGGED_IN = booleanPreferencesKey("is_logged_in")
     }
 
-    val selectedLanguage: Flow<LanguageTag> = context.dataStore.data
+    val selectedLanguage: Flow<LanguageTag> = dataStore.data
         .map { prefs ->
             val code = prefs[KEY_LANGUAGE]?.trim().orEmpty().ifEmpty { LanguageTag.URDU.code }
             LanguageTag.entries.find { it.code.equals(code, ignoreCase = true) } ?: LanguageTag.URDU
         }
         .distinctUntilChanged()
 
-    val isDataSaverEnabled: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val isDataSaverEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_DATA_SAVER] ?: false
     }
 
-    val isConsentGiven: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val isConsentGiven: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_CONSENT_GIVEN] ?: false
     }
 
-    val isAssistedMode: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val isAssistedMode: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_ASSISTED_MODE] ?: false
     }
 
-    val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { prefs ->
+    val isLoggedIn: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[KEY_IS_LOGGED_IN] ?: false
     }
 
     suspend fun setLanguage(language: LanguageTag) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[KEY_LANGUAGE] = language.code
         }
     }
 
     suspend fun setDataSaver(enabled: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[KEY_DATA_SAVER] = enabled
         }
     }
 
     suspend fun setConsent(given: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[KEY_CONSENT_GIVEN] = given
         }
     }
 
     suspend fun setAssistedMode(enabled: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[KEY_ASSISTED_MODE] = enabled
         }
     }
 
     suspend fun setLoggedIn(loggedIn: Boolean) {
-        context.dataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             prefs[KEY_IS_LOGGED_IN] = loggedIn
         }
     }

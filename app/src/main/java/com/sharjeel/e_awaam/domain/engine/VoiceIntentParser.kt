@@ -139,7 +139,7 @@ class VoiceIntentParser @Inject constructor() {
             .trim()
     }
 
-    private fun containsAny(text: String, vararg keywords: String): Boolean {
+    internal fun containsAny(text: String, vararg keywords: String): Boolean {
         return keywords.any { keyword ->
             val normalizedKeyword = normalizeText(keyword)
             normalizedKeyword.isNotEmpty() && text.contains(normalizedKeyword)
