@@ -60,7 +60,7 @@ data class VoiceBrainResult(
     val fallbackReason: AiFallbackReason = AiFallbackReason.NONE
 )
 
-private data class VoiceFeatureEntry(
+internal data class VoiceFeatureEntry(
     val routeId: String,
     val title: String,
     val description: String,
@@ -376,7 +376,7 @@ class EawamVoiceBrain @Inject constructor(
         keywords.any { kw -> normalizeText(kw).let { it.isNotEmpty() && text.contains(it) } }
 
     companion object {
-        private val FEATURE_SPECS: List<VoiceFeatureEntry> = listOf(
+        internal val FEATURE_SPECS: List<VoiceFeatureEntry> = listOf(
             VoiceFeatureEntry("crop_damage", "فصل نقصان رپورٹ", "Crop damage reporting for rain, flood, storm, or hail", listOf("فصل نقصان", "نقصان رپورٹ", "سیلاب", "crop damage", "flood")),
             VoiceFeatureEntry("seed_verify", "بیج تصدیق", "Certified and approved seed verification", listOf("بیج تصدیق", "بیج چیک", "بیج", "seed verify", "seed check")),
             VoiceFeatureEntry("fertilizer_guide", "کھاد رہنما", "Fertilizer dosage per acre, urea, DAP, potash, and timing", listOf("کھاد رہنما", "کھاد گائیڈ", "کھاد کی مقدار", "کھاد", "یوریا", "ڈی اے پی", "fertilizer", "urea", "dap")),
