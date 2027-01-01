@@ -11,10 +11,8 @@ class Converters {
 
     @TypeConverter
     fun fromSchemeCategory(category: SchemeCategory): String = category.name
-
     @TypeConverter
     fun toSchemeCategory(value: String): SchemeCategory = SchemeCategory.valueOf(value)
-
     @TypeConverter
     fun fromQueueStatus(status: QueueStatus): String = status.name
 
